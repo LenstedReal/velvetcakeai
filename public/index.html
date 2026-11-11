@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta httpEquiv="X-UA-Compatible" content="IE=edge" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#0B090D" />
+    <title>Velvet Cake AI</title>
+    <style id="expo-reset">
+      html, body { height: 100%; background: #050406; margin: 0; }
+      body { overflow: hidden; }
+      #root { display: flex; height: 100%; flex: 1; }
+    </style>
+    <script>
+      (function () {
+        function show(msg) {
+          var d = document.getElementById('velvet-err');
+          if (!d) {
+            d = document.createElement('pre');
+            d.id = 'velvet-err';
+            d.style.cssText = 'position:fixed;inset:0;z-index:99999;margin:0;padding:16px;overflow:auto;background:#140a0e;color:#ffb4b4;font:12px/1.5 monospace;white-space:pre-wrap;word-break:break-word';
+            (document.body || document.documentElement).appendChild(d);
+          }
+          d.textContent += msg + '\n\n';
+        }
+        window.addEventListener('error', function (e) {
+          show('ERROR: ' + (e.message || e) + '\n' + (e.filename || '') + ':' + (e.lineno || '') + '\n' + ((e.error && e.error.stack) || ''));
+        });
+        window.addEventListener('unhandledrejection', function (e) {
+          var r = e.reason; show('PROMISE: ' + ((r && (r.stack || r.message)) || r));
+        });
+      })();
+    </script>
+  </head>
+  <body>
+    <noscript>You need to enable JavaScript to run this app.</noscript>
+    <div id="root"></div>
+  </body>
+</html>
