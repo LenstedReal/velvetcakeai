@@ -1,27 +1,23 @@
 import React from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
-import { router, useLocalSearchParams } from 'expo-router';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useLocalSearchParams } from 'expo-router';
 import { LEGAL, UPDATED } from '../../src/legal';
 import { getLang, t } from '../../src/i18n';
-import { C, F } from '../../src/theme';
-import { IconButton, Title } from '../../src/components/UI';
+import { C, PAD } from '../../src/theme';
+import Signature from '../../src/components/Signature';
 import LangSwitch from '../../src/components/LangSwitch';
+import { BackBar } from '../../src/components/UI';
 
 export default function LegalScreen() {
   const { kind } = useLocalSearchParams();
-  const insets = useSafeAreaInsets();
   const lang = getLang();
   const docs = LEGAL[lang] || LEGAL.en;
   const page = docs[kind] || docs.privacy;
   return (
     <View style={styles.fill}>
-      <View style={[styles.bar, { paddingTop: insets.top + 8 }]}>
-        <IconButton icon="chevron-back" onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))} style={{ backgroundColor: 'transparent' }} />
-        <LangSwitch />
-      </View>
-      <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: 50 }}>
-        <Title>{page.title}</Title>
+      <BackBar right={<LangSwitch />} />
+      <ScrollView contentContainerStyle={{ paddingHorizontal: PAD + 4, paddingTop: 8, paddingBottom: 50 }}>
+        <Text style={styles.title}>{page.title}</Text>
         <Text style={styles.updated}>{t('updated', { date: UPDATED[lang] || UPDATED.en })}</Text>
         {page.sections.map((s) => (
           <View key={s.h} style={{ marginTop: 22 }}>
@@ -29,6 +25,7 @@ export default function LegalScreen() {
             <Text style={styles.body}>{s.body}</Text>
           </View>
         ))}
+        <Signature made style={{ marginTop: 34 }} />
       </ScrollView>
     </View>
   );
@@ -36,8 +33,8 @@ export default function LegalScreen() {
 
 const styles = StyleSheet.create({
   fill: { flex: 1, backgroundColor: C.bg },
-  bar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 10, paddingBottom: 8, borderBottomWidth: 1, borderBottomColor: C.line },
-  updated: { color: C.faint, fontSize: 13, marginTop: 6, fontFamily: F.body },
-  h: { color: C.text, fontSize: 17, fontWeight: '700', fontFamily: F.body, marginBottom: 6 },
-  body: { color: C.sub, fontSize: 15, lineHeight: 23, fontFamily: F.body },
+  title: { color: '#fff', fontSize: 28, fontWeight: '800', lineHeight: 34 },
+  updated: { color: C.t40, fontSize: 13, marginTop: 6 },
+  h: { color: '#fff', fontSize: 17, fontWeight: '700', lineHeight: 23 },
+  body: { color: C.t70, fontSize: 15, lineHeight: 23, marginTop: 6 },
 });

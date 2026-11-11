@@ -35,7 +35,7 @@ from image_service import generate_image, build_image_url
 from voice_service import tts_to_base64, pick_voice
 from seed_data import seed_characters
 import limits as quota
-from safety import check_text
+from safety import check_text, check_chat, reply_is_clean, SAFE_REPLY
 import hmac
 import hashlib
 
@@ -74,10 +74,12 @@ async def _doc_to_user(doc: dict) -> dict:
     return doc
 
 
+APP_VERSION = "2.0.0"
+
 # ═══ HEALTH ══════════════════════════════════════════════════════════
 @api_router.get("/")
 async def root():
-    return {"app": "VelvetAI", "status": "ok"}
+    return {"app": "Velvet Cake AI", "status": "ok"}
 
 
 @api_router.get("/health")
@@ -91,6 +93,8 @@ async def health():
         "chat_configured": bool(os.environ.get("OPENROUTER_API_KEY")),
         "jwt_secret": "env" if os.environ.get("JWT_SECRET") else ("derived" if storage_secret() else "ephemeral"),
         "discord_configured": all(os.environ.get(k) for k in ("DISCORD_CLIENT_ID", "DISCORD_CLIENT_SECRET", "DISCORD_REDIRECT_URI")),
+        "ads": _ad_settings()["enabled"],
+        "version": APP_VERSION,
     }
     try:
         await _ensure_started()
@@ -301,6 +305,69 @@ async def guest(payload: GuestIn):
     elif not verify_password(_guest_password(payload.device_id), doc.get("password_hash", "")):
         raise HTTPException(401, "Invalid device")
     return TokenOut(access_token=create_access_token(doc["id"]), user=UserPublic(**(await _doc_to_user(dict(doc)))))
+
+
+# ═══ APP SETTINGS (ads) ══════════════════════════════════════════════
+# Banner ads are configured here, on the server, so they can be changed or
+# switched off without building a new APK:
+#   ADS_ENABLED=0            turn ads off
+#   EXOCLICK_ZONE_ID=123     another ExoClick banner zone
+#   AD_WIDTH / AD_HEIGHT     size of that zone (default 300x250)
+#   AD_HTML=<...>            full banner code of any other network
+EXOCLICK_DEFAULT_ZONE = "6087536"
+SITE_URL = "https://velvetcakeai.vercel.app/"
+
+
+def _ad_settings() -> dict:
+    enabled = (os.environ.get("ADS_ENABLED") or "1").strip().lower() not in ("0", "false", "off", "no")
+    html = (os.environ.get("AD_HTML") or "").strip()
+    zone = "".join(ch for ch in (os.environ.get("EXOCLICK_ZONE_ID") or EXOCLICK_DEFAULT_ZONE) if ch.isdigit())
+    if not html and zone:
+        html = (
+            '<script async type="application/javascript" src="https://a.magsrv.com/ad-provider.js"></script>'
+            f'<ins class="eas6a97888e2" data-zoneid="{zone}"></ins>'
+            '<script>(AdProvider = window.AdProvider || []).push({"serve": {}});</script>'
+        )
+
+    def size(name: str, default: int) -> int:
+        try:
+            return max(50, min(600, int(os.environ.get(name) or default)))
+        except ValueError:
+            return default
+
+    return {
+        "enabled": bool(enabled and html), "provider": "exoclick" if not os.environ.get("AD_HTML") else "custom",
+        "html": html if enabled else "", "width": size("AD_WIDTH", 300), "height": size("AD_HEIGHT", 250),
+        "base_url": os.environ.get("AD_BASE_URL") or SITE_URL,
+    }
+
+
+@api_router.get("/config")
+async def app_config():
+    """Settings the app reads at start-up."""
+    return {"ads": _ad_settings(), "site": SITE_URL}
+
+
+# Spoken replies are kept in memory for a few minutes so the phone's audio player can stream them.
+_VOICE_CACHE: dict = {}
+_VOICE_KEEP = 40
+
+
+def _voice_store(audio: bytes, mime: str) -> str:
+    audio_id = uuid.uuid4().hex
+    _VOICE_CACHE[audio_id] = (audio, mime or "audio/mpeg")
+    while len(_VOICE_CACHE) > _VOICE_KEEP:
+        _VOICE_CACHE.pop(next(iter(_VOICE_CACHE)))
+    return audio_id
+
+
+@api_router.get("/voice/file/{audio_id}.mp3")
+async def voice_file(audio_id: str):
+    item = _VOICE_CACHE.get(audio_id)
+    if not item:
+        raise HTTPException(404, "Audio expired")
+    from fastapi.responses import Response
+    return Response(content=item[0], media_type=item[1], headers={"Cache-Control": "private, max-age=600", "Accept-Ranges": "none"})
 
 
 class ReportIn(BaseModel):
@@ -545,6 +612,7 @@ async def chat_send(payload: SendMessageIn, request: Request, user_id: str = Dep
     if not content:
         raise HTTPException(400, "Message is empty")
     payload.content = content[:4000]
+    check_chat(payload.content)
     char = await _character_for(payload.character_id, user_id)
     conv_id = payload.conversation_id
     if conv_id:
@@ -573,6 +641,8 @@ async def chat_send(payload: SendMessageIn, request: Request, user_id: str = Dep
     reply = await complete_chat(_clean(char), history, payload.content, lang=payload.lang)
     if _failed_reply(reply):
         await quota.refund(db, "messages", user_id, request)
+    elif not reply_is_clean(reply):
+        reply = SAFE_REPLY["tr" if payload.lang == "tr" else "en"]
     # Split into 1-4 chat-style messages
     bubbles = split_into_messages(reply, max_msgs=4)
     saved = []
@@ -677,6 +747,7 @@ async def chat_stream(
     content = (content or "").strip()[:4000]
     if not content:
         raise HTTPException(400, "Message is empty")
+    check_chat(content)
     char = _clean(await _character_for(character_id, user_id))
     await quota.consume(db, "messages", user_id, request)
 
@@ -715,6 +786,8 @@ async def chat_stream(
             full.append(piece)
             yield {"event": "delta", "data": json.dumps({"text": piece})}
         reply_text = "".join(full).strip() or "*smiles softly* ...tell me more 💕"
+        if not reply_is_clean(reply_text):
+            reply_text = SAFE_REPLY["en"]
         asst = MessageModel(conversation_id=conv_id, role="assistant", content=reply_text)
         ad = asst.model_dump()
         ad["created_at"] = ad["created_at"].isoformat()
@@ -818,6 +891,11 @@ async def voice_tts(payload: GenerateVoiceIn, request: Request, user_id: str = D
     if payload.character_id:
         await db.characters.update_one({"id": payload.character_id}, {"$inc": {"voice_count": 1}})
     await _add_xp(user_id, 5)
+    try:
+        import base64
+        res["audio_id"] = _voice_store(base64.b64decode(res.get("audio_b64") or ""), res.get("mime") or "audio/mpeg")
+    except Exception:
+        pass
     return res
 
 
@@ -919,8 +997,7 @@ async def list_live():
     out = []
     for d in docs:
         d = _clean(d)
-        d["viewers"] = random.randint(100, 600)
-        d["live_type"] = random.choice(["play", "audio"]) if d.get("has_audio") else "play"
+        d["live_type"] = "play"
         out.append(d)
     return out
 

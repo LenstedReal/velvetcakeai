@@ -1,23 +1,33 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { api } from '../../src/api';
 import { getLang, levelInfo, SCENES, sceneFor, t } from '../../src/i18n';
 import { useGuarded, useSession } from '../../src/session';
-import { C, F, R } from '../../src/theme';
+import { playVoice, stopVoice } from '../../src/voice';
+import { C, R } from '../../src/theme';
 import Photo from '../../src/components/Photo';
-import { Dot, IconButton } from '../../src/components/UI';
+import Signature from '../../src/components/Signature';
+import { AccentFill, CardFill } from '../../src/components/Gradient';
 
 const clock = (iso) => {
   const d = iso ? new Date(iso) : new Date();
-  return Number.isNaN(d.getTime()) ? '' : d.toLocaleTimeString(getLang() === 'tr' ? 'tr-TR' : 'en-US', { hour: '2-digit', minute: '2-digit' });
+  if (Number.isNaN(d.getTime())) return '';
+  try { return d.toLocaleTimeString(getLang() === 'tr' ? 'tr-TR' : 'en-US', { hour: '2-digit', minute: '2-digit' }); } catch { return ''; }
 };
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
+const QUICK = [
+  { id: 'photo', icon: 'camera', key: 'quick_photo', tint: '236,72,153' },
+  { id: 'scene', icon: 'flame', key: 'quick_scene', tint: '168,85,247' },
+  { id: 'voice', icon: 'mic', key: 'quick_voice', tint: '59,130,246' },
+  { id: 'roleplay', icon: 'heart', key: 'quick_roleplay', tint: '239,68,68' },
+];
+
 export default function ChatScreen() {
-  const { id, text: prefill } = useLocalSearchParams();
+  const { id, text: prefill, ask } = useLocalSearchParams();
   const insets = useSafeAreaInsets();
   const s = useSession();
   const guarded = useGuarded();
@@ -30,8 +40,9 @@ export default function ChatScreen() {
   const [photoPending, setPhotoPending] = useState(false);
   const [error, setError] = useState(null);
   const [playing, setPlaying] = useState(null);
+  const [reported, setReported] = useState({});
   const scroller = useRef(null);
-  const audio = useRef(null);
+  const asked = useRef(false);
 
   useEffect(() => {
     let alive = true;
@@ -48,10 +59,10 @@ export default function ChatScreen() {
         if (alive) { setError(t('chat_error')); setMsgs((m) => m || []); }
       }
     })();
-    return () => { alive = false; if (audio.current) audio.current.pause(); };
+    return () => { alive = false; stopVoice(); };
   }, [id]);
 
-  const scrollDown = useCallback(() => { setTimeout(() => scroller.current && scroller.current.scrollToEnd({ animated: true }), 30); }, []);
+  const scrollDown = useCallback(() => { setTimeout(() => scroller.current && scroller.current.scrollToEnd({ animated: true }), 40); }, []);
 
   const send = async () => {
     const content = text.trim();
@@ -70,7 +81,7 @@ export default function ChatScreen() {
         return;
       }
       setConv(res.conversation_id);
-      setMsgs((m) => m.map((x) => (x.id === temp.id ? res.user_message : x)));
+      setMsgs((m) => m.map((x) => (x.id === temp.id ? { ...res.user_message, read: true } : x)));
       const bubbles = res.assistant_messages || [];
       const failed = bubbles.length === 1 && /^Chat is not configured/.test(bubbles[0].content);
       if (failed) { setError(t('not_configured')); return; }
@@ -79,10 +90,10 @@ export default function ChatScreen() {
         setMsgs((m) => [...m, b]);
         scrollDown();
       }
-    } catch {
+    } catch (e) {
       setMsgs((m) => m.filter((x) => x.id !== temp.id));
       setText(content);
-      setError(t('chat_error'));
+      setError(e && e.isBlocked ? t('blocked') : t('chat_error'));
     } finally {
       setTyping(false);
     }
@@ -98,7 +109,7 @@ export default function ChatScreen() {
     scrollDown();
     try {
       const res = await guarded(() => api('/images/chat', { method: 'POST', body: { character_id: c.id, prompt, nsfw: true } }));
-      if (res && res.message) { setMsgs((m) => [...m, res.message]); scrollDown(); }
+      if (res && res.message) { setMsgs((m) => [...(m || []), res.message]); scrollDown(); }
     } catch (e) {
       setError(e && e.isBlocked ? t('blocked') : t('photo_error'));
     } finally {
@@ -106,72 +117,115 @@ export default function ChatScreen() {
     }
   };
 
+  // opened from the profile's camera button: ask for a photo once the chat has loaded
+  useEffect(() => {
+    if (ask === 'photo' && c && msgs && !asked.current) { asked.current = true; askPhoto(); }
+  }, [ask, c, msgs]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const listen = async (m) => {
-    if (Platform.OS !== 'web') return;
-    if (audio.current) { audio.current.pause(); audio.current = null; }
-    if (playing === m.id) { setPlaying(null); return; }
+    if (!c || !m || !m.content) return;
+    if (playing === m.id) { stopVoice(); setPlaying(null); return; }
+    stopVoice();
     setPlaying(m.id);
+    setError(null);
     try {
       const res = await guarded(() => api('/voice/tts', { method: 'POST', body: { text: m.content, character_id: c.id } }));
-      if (!res) { setPlaying(null); return; }
-      const a = new window.Audio(`data:${res.mime};base64,${res.audio_b64}`);
-      audio.current = a;
-      a.onended = () => setPlaying(null);
-      await a.play();
+      if (!res || !res.audio_id) { setPlaying(null); if (res) setError(t('voice_error')); return; }
+      playVoice(res.audio_id, () => setPlaying((p) => (p === m.id ? null : p)));
     } catch {
       setPlaying(null);
       setError(t('voice_error'));
     }
   };
 
-  const [reported, setReported] = useState({});
   const report = async (m) => {
     if (reported[m.id]) return;
     setReported((r) => ({ ...r, [m.id]: true }));
     try { await api('/reports', { method: 'POST', body: { message_id: m.id, character_id: c && c.id, content: (m.content || m.media_url || '').slice(0, 2000) } }); } catch { /* ignore */ }
   };
 
+  const quick = (q) => {
+    if (q.id === 'photo') askPhoto();
+    else if (q.id === 'scene') setScenesOpen((v) => !v);
+    else if (q.id === 'voice') {
+      const last = [...(msgs || [])].reverse().find((m) => m.role !== 'user' && m.content && !m.media_url);
+      if (last) listen(last);
+    } else setText(t('roleplay_prefill'));
+  };
+
   const back = () => (router.canGoBack() ? router.back() : router.replace('/chats'));
   const left = s.limits && s.limits.items && s.limits.items.messages ? s.limits.items.messages.left : null;
 
   return (
-    <KeyboardAvoidingView style={styles.fill} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <View style={[styles.header, { paddingTop: insets.top + 8 }]}>
-        <IconButton icon="chevron-back" onPress={back} testID="chat-back" style={{ backgroundColor: 'transparent' }} />
+    <KeyboardAvoidingView style={styles.fill} behavior="padding">
+      {/* header */}
+      <CardFill style={[styles.header, { paddingTop: insets.top + 8 }]}>
+        <Pressable testID="chat-back" onPress={back} hitSlop={10} style={styles.headBtn}>
+          <Ionicons name="chevron-back" size={24} color="#fff" />
+        </Pressable>
         <Pressable style={styles.who} onPress={() => c && router.push(`/character/${c.id}`)}>
-          <Photo uri={c && c.image} fallback={c && c.fallback_image} radius={21} style={styles.avatar} />
+          <View>
+            <View style={styles.avatarRing}>
+              <Photo uri={c && c.image} fallback={c && c.fallback_image} variant="s" radius={21} style={styles.avatar} />
+            </View>
+            <View style={styles.avatarDot} />
+          </View>
           <View style={{ flex: 1 }}>
-            <Text style={styles.name} numberOfLines={1}>{c ? c.name : ' '}</Text>
+            <View style={styles.nameRow}>
+              <Text style={styles.name} numberOfLines={1}>{c ? c.name : ' '}</Text>
+              <View style={styles.lv}><Text style={styles.lvText}>{t('lv', { n: level })}</Text></View>
+            </View>
             <View style={styles.statusRow}>
-              {typing ? <Text style={[styles.status, { color: C.accent }]}>{t('typing')}</Text>
-                : <><Dot size={7} /><Text style={styles.status}>{t('online')}</Text></>}
+              <View style={styles.statusDot} />
+              <Text style={styles.status}>{typing ? t('typing') : t('online')}</Text>
             </View>
           </View>
         </Pressable>
-      </View>
+        <Pressable testID="head-scenes" onPress={() => setScenesOpen((v) => !v)} hitSlop={8} style={styles.headBtn}>
+          <Ionicons name="flame" size={21} color={scenesOpen ? C.pink4 : C.t60} />
+        </Pressable>
+        <Pressable testID="head-photo" onPress={() => askPhoto()} hitSlop={8} style={styles.headBtn} accessibilityLabel={t('send_photo')}>
+          <Ionicons name="camera" size={21} color={C.t60} />
+        </Pressable>
+      </CardFill>
 
-      <ScrollView ref={scroller} style={{ flex: 1 }} contentContainerStyle={styles.list}
+      {!!error && (
+        <Pressable onPress={() => setError(null)} style={styles.error} testID="chat-error">
+          <Ionicons name="alert-circle" size={16} color={C.red3} />
+          <Text style={styles.errorText}>{error}</Text>
+          <Ionicons name="close" size={14} color={C.t40} />
+        </Pressable>
+      )}
+
+      {/* messages */}
+      <ScrollView ref={scroller} style={{ flex: 1 }} contentContainerStyle={styles.list} keyboardShouldPersistTaps="handled"
         onContentSizeChange={() => scroller.current && scroller.current.scrollToEnd({ animated: false })}>
-        {!msgs && <ActivityIndicator color={C.accent} style={{ marginTop: 40 }} />}
+        {!msgs && <ActivityIndicator color={C.pink} style={{ marginTop: 40 }} />}
         {(msgs || []).map((m) => {
           const mine = m.role === 'user';
+          const body = (
+            <>
+              {!!m.media_url && <Photo uri={m.media_url} fallback={c && c.image} radius={10} style={styles.media} />}
+              {!!m.content && <Text style={[styles.msg, !!m.media_url && { marginTop: 8 }]}>{m.content}</Text>}
+            </>
+          );
           return (
             <View key={m.id} style={[styles.row, mine ? styles.right : styles.left]}>
-              <View style={[styles.bubble, mine ? styles.mine : styles.theirs, m.media_url && styles.mediaBubble]}>
-                {!!m.media_url && <Photo uri={m.media_url} fallback={c && c.image} radius={R.md} style={styles.media} />}
-                {!!m.content && <Text style={[styles.msg, m.media_url && { paddingHorizontal: 10, paddingTop: 8 }]}>{m.content}</Text>}
-              </View>
+              {mine
+                ? <AccentFill style={styles.bubble}>{body}</AccentFill>
+                : <View style={[styles.bubble, styles.theirs]}>{body}</View>}
               <View style={[styles.metaRow, mine && { justifyContent: 'flex-end' }]}>
                 <Text style={styles.time}>{clock(m.created_at)}</Text>
+                {mine && <Text style={[styles.ticks, String(m.id).startsWith('tmp-') && { color: C.t40 }]}>{String(m.id).startsWith('tmp-') ? '✓' : '✓✓'}</Text>}
+                {!mine && !!m.content && !m.media_url && (
+                  <Pressable testID="listen" onPress={() => listen(m)} hitSlop={8} style={styles.metaBtn}>
+                    <Ionicons name={playing === m.id ? 'stop-circle' : 'play-circle'} size={15} color={playing === m.id ? C.pink4 : C.t40} />
+                    <Text style={[styles.time, playing === m.id && { color: C.pink4 }]}>{playing === m.id ? t('stop') : t('listen')}</Text>
+                  </Pressable>
+                )}
                 {!mine && (
                   <Pressable testID="report" onPress={() => report(m)} hitSlop={8}>
                     <Text style={styles.time}>{reported[m.id] ? t('reported') : t('report')}</Text>
-                  </Pressable>
-                )}
-                {!mine && !m.media_url && Platform.OS === 'web' && (
-                  <Pressable onPress={() => listen(m)} hitSlop={8} style={styles.listen}>
-                    <Ionicons name={playing === m.id ? 'stop-circle' : 'play-circle'} size={16} color={C.faint} />
-                    <Text style={styles.time}>{t('listen')}</Text>
                   </Pressable>
                 )}
               </View>
@@ -181,15 +235,15 @@ export default function ChatScreen() {
         {typing && (
           <View style={[styles.row, styles.left]}>
             <View style={[styles.bubble, styles.theirs, styles.dots]}>
-              <Text style={styles.dotsText}>• • •</Text>
+              <View style={styles.dotP} /><View style={[styles.dotP, { opacity: 0.7 }]} /><View style={[styles.dotP, { opacity: 0.4 }]} />
             </View>
           </View>
         )}
         {photoPending && (
           <View style={[styles.row, styles.left]}>
             <View style={[styles.bubble, styles.theirs, styles.pending]}>
-              <ActivityIndicator color={C.accent} size="small" />
-              <Text style={styles.pendingText}>{t('photo_wait', { name: c ? c.name : '' })}</Text>
+              <ActivityIndicator color={C.pink4} size="small" />
+              <Text style={styles.pendingText}>{t('photo_wait')}</Text>
             </View>
           </View>
         )}
@@ -202,7 +256,7 @@ export default function ChatScreen() {
             return (
               <Pressable key={sc.id} testID="chat-scene" disabled={locked}
                 onPress={() => askPhoto(sc.prompt)} style={[styles.sceneChip, locked && { opacity: 0.45 }]}>
-                <Ionicons name={locked ? 'lock-closed' : 'flame'} size={13} color={locked ? C.faint : C.accent} />
+                <Ionicons name={locked ? 'lock-closed' : 'play'} size={12} color={locked ? C.purple4 : C.pink4} />
                 <Text style={styles.sceneChipText}>{sc.label}{locked ? ` · ${t('live_locked', { n: sc.level })}` : ''}</Text>
               </Pressable>
             );
@@ -210,43 +264,39 @@ export default function ChatScreen() {
         </View>
       )}
 
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.quick}>
-        <Pressable testID="quick-photo" onPress={() => askPhoto()} style={styles.q}><Ionicons name="camera" size={15} color={C.accent} /><Text style={styles.qText}>{t('quick_photo')}</Text></Pressable>
-        <Pressable testID="quick-scene" onPress={() => setScenesOpen((v) => !v)} style={[styles.q, scenesOpen && { borderColor: C.accent }]}><Ionicons name="flame" size={15} color={C.accent} /><Text style={styles.qText}>{t('quick_scene')}</Text></Pressable>
-        {Platform.OS === 'web' && (
-          <Pressable testID="quick-voice" onPress={() => { const last = [...(msgs || [])].reverse().find((m) => m.role !== 'user' && m.content && !m.media_url); if (last) listen(last); }} style={styles.q}>
-            <Ionicons name="mic" size={15} color={C.accent} /><Text style={styles.qText}>{t('quick_voice')}</Text>
+      {/* quick actions */}
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0 }} contentContainerStyle={styles.quick} keyboardShouldPersistTaps="handled">
+        {QUICK.map((q) => (
+          <Pressable key={q.id} testID={`quick-${q.id}`} onPress={() => quick(q)}
+            disabled={q.id === 'photo' && photoPending}
+            style={[styles.q, { backgroundColor: `rgba(${q.tint},0.1)`, borderColor: `rgba(${q.tint},0.3)` }]}>
+            <Ionicons name={q.icon} size={15} color="#fff" />
+            <Text style={styles.qText}>{t(q.key)}</Text>
           </Pressable>
-        )}
-        <Pressable testID="quick-roleplay" onPress={() => setText(t('roleplay_prefill'))} style={styles.q}><Ionicons name="sparkles" size={15} color={C.accent} /><Text style={styles.qText}>{t('quick_roleplay')}</Text></Pressable>
+        ))}
       </ScrollView>
 
-      {!!error && (
-        <Pressable onPress={() => setError(null)} style={styles.error}><Text style={styles.errorText}>{error}</Text></Pressable>
-      )}
       {left !== null && left <= 10 && <Text style={styles.left10}>{t('left_messages', { n: left })}</Text>}
 
-      <View style={[styles.inputBar, { paddingBottom: Math.max(insets.bottom, 10) }]}>
-        <Pressable testID="ask-photo" onPress={() => askPhoto()} disabled={photoPending} style={styles.round} accessibilityLabel={t('send_photo')}>
-          <Ionicons name="camera" size={21} color={C.text} />
-        </Pressable>
-        <TextInput
-          testID="chat-input"
-          value={text}
-          onChangeText={setText}
-          placeholder={t('type_message', { name: c ? c.name : '' })}
-          placeholderTextColor={C.faint}
-          style={styles.input}
-          multiline
-          maxLength={2000}
-          onKeyPress={(e) => {
-            if (Platform.OS === 'web' && e.nativeEvent.key === 'Enter' && !e.nativeEvent.shiftKey) { e.preventDefault(); send(); }
-          }}
-        />
-        <Pressable testID="chat-send" onPress={send} disabled={!text.trim() || typing}
-          style={[styles.round, styles.sendBtn, (!text.trim() || typing) && { opacity: 0.4 }]}>
-          <Ionicons name="arrow-up" size={22} color="#fff" />
-        </Pressable>
+      {/* input */}
+      <View style={[styles.inputBar, { paddingBottom: Math.max(insets.bottom, 8) }]}>
+        <View style={styles.inputRow}>
+          <TextInput
+            testID="chat-input"
+            value={text}
+            onChangeText={setText}
+            placeholder={t('type_message', { name: c ? c.name : '' })}
+            placeholderTextColor={C.t30}
+            style={styles.input}
+            multiline
+            maxLength={2000}
+          />
+          <Pressable testID="chat-send" onPress={send} disabled={!text.trim() || typing}
+            style={[styles.sendWrap, (!text.trim() || typing) && { opacity: 0.45 }]}>
+            <AccentFill style={styles.send}><Ionicons name="send" size={19} color="#fff" /></AccentFill>
+          </Pressable>
+        </View>
+        <Signature made size={17} style={{ marginTop: 4 }} />
       </View>
     </KeyboardAvoidingView>
   );
@@ -254,40 +304,47 @@ export default function ChatScreen() {
 
 const styles = StyleSheet.create({
   fill: { flex: 1, backgroundColor: C.bg },
-  header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 8, paddingBottom: 10, borderBottomWidth: 1, borderBottomColor: C.line, backgroundColor: 'rgba(10,10,12,0.98)' },
+  header: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 8, paddingBottom: 10, borderBottomWidth: 1, borderBottomColor: C.line },
+  headBtn: { width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center' },
   who: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10 },
+  avatarRing: { width: 48, height: 48, borderRadius: 24, borderWidth: 2, borderColor: 'rgba(236,72,153,0.5)', alignItems: 'center', justifyContent: 'center' },
   avatar: { width: 42, height: 42 },
-  name: { color: C.text, fontSize: 17, fontWeight: '700', fontFamily: F.body },
-  statusRow: { flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 1 },
-  status: { color: C.faint, fontSize: 12, fontFamily: F.body },
-  list: { padding: 14, paddingBottom: 8, gap: 4 },
-  row: { maxWidth: '82%', marginBottom: 6 },
+  avatarDot: { position: 'absolute', right: 0, bottom: 0, width: 14, height: 14, borderRadius: 7, backgroundColor: C.green, borderWidth: 2, borderColor: C.bg },
+  nameRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  name: { color: '#fff', fontSize: 16.5, fontWeight: '700', flexShrink: 1 },
+  lv: { paddingHorizontal: 6, paddingVertical: 1, borderRadius: 5, backgroundColor: 'rgba(168,85,247,0.2)' },
+  lvText: { color: C.purple3, fontSize: 11, fontWeight: '600' },
+  statusRow: { flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 2 },
+  statusDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: C.green4 },
+  status: { color: C.green4, fontSize: 13 },
+  error: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 14, paddingVertical: 9, backgroundColor: 'rgba(239,68,68,0.1)', borderBottomWidth: 1, borderBottomColor: 'rgba(239,68,68,0.3)' },
+  errorText: { flex: 1, color: C.red3, fontSize: 12.5 },
+  list: { padding: 14, paddingBottom: 10 },
+  row: { maxWidth: '82%', marginBottom: 12 },
   left: { alignSelf: 'flex-start' },
   right: { alignSelf: 'flex-end' },
-  bubble: { paddingHorizontal: 14, paddingVertical: 10, borderRadius: 20 },
-  mine: { backgroundColor: C.accent, borderBottomRightRadius: 6 },
-  theirs: { backgroundColor: C.surface2, borderBottomLeftRadius: 6 },
-  mediaBubble: { padding: 4, paddingBottom: 8 },
-  media: { width: 230, height: 300 },
-  msg: { color: C.text, fontSize: 15.5, lineHeight: 22, fontFamily: F.body },
-  metaRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 3, paddingHorizontal: 6 },
-  time: { color: C.faint, fontSize: 11, fontFamily: F.body },
-  listen: { flexDirection: 'row', alignItems: 'center', gap: 3 },
-  dots: { paddingVertical: 8 },
-  dotsText: { color: C.sub, fontSize: 18, letterSpacing: 2 },
+  bubble: { paddingHorizontal: 14, paddingVertical: 10, borderRadius: 18, overflow: 'hidden' },
+  theirs: { backgroundColor: C.surface2 },
+  media: { width: 220, height: 293 },
+  msg: { color: '#fff', fontSize: 15, lineHeight: 21 },
+  metaRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 4, paddingHorizontal: 4 },
+  metaBtn: { flexDirection: 'row', alignItems: 'center', gap: 3 },
+  time: { color: C.t40, fontSize: 10.5 },
+  ticks: { color: C.blue, fontSize: 11 },
+  dots: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingVertical: 14 },
+  dotP: { width: 8, height: 8, borderRadius: 4, backgroundColor: C.purple4 },
   pending: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  pendingText: { color: C.sub, fontSize: 14, fontFamily: F.body },
-  quick: { paddingHorizontal: 12, gap: 8, paddingBottom: 8 },
-  q: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 12, height: 32, borderRadius: 16, backgroundColor: C.surface, borderWidth: 1, borderColor: C.line },
-  qText: { color: C.text, fontSize: 13, fontWeight: '600', fontFamily: F.body },
+  pendingText: { color: C.t70, fontSize: 13.5, flexShrink: 1 },
   scenes: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, paddingHorizontal: 12, paddingBottom: 8 },
-  sceneChip: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 10, paddingVertical: 7, borderRadius: 14, backgroundColor: C.surface2 },
-  sceneChipText: { color: C.text, fontSize: 12.5, fontFamily: F.body },
-  error: { marginHorizontal: 14, marginBottom: 6, padding: 10, borderRadius: 12, backgroundColor: 'rgba(255,107,107,0.12)' },
-  errorText: { color: '#FFB4B4', fontSize: 13, textAlign: 'center', fontFamily: F.body },
-  left10: { color: C.faint, fontSize: 12, textAlign: 'center', marginBottom: 6, fontFamily: F.body },
-  inputBar: { flexDirection: 'row', alignItems: 'flex-end', gap: 8, paddingHorizontal: 10, paddingTop: 8, borderTopWidth: 1, borderTopColor: C.line, backgroundColor: 'rgba(10,10,12,0.98)' },
-  round: { width: 42, height: 42, borderRadius: 21, alignItems: 'center', justifyContent: 'center', backgroundColor: C.surface2 },
-  sendBtn: { backgroundColor: C.accent },
-  input: { flex: 1, minHeight: 42, maxHeight: 120, borderRadius: 21, backgroundColor: C.surface2, color: C.text, paddingHorizontal: 16, paddingTop: 11, paddingBottom: 11, fontSize: 15.5, fontFamily: F.body, ...(Platform.OS === 'web' ? { outlineStyle: 'none' } : null) },
+  sceneChip: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 10, paddingVertical: 7, borderRadius: 14, backgroundColor: C.surface, borderWidth: 1, borderColor: C.line },
+  sceneChipText: { color: '#fff', fontSize: 12.5 },
+  quick: { paddingHorizontal: 12, gap: 8, paddingBottom: 8 },
+  q: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 12, height: 34, borderRadius: 8, borderWidth: 1 },
+  qText: { color: '#fff', fontSize: 12.5, fontWeight: '500' },
+  left10: { color: C.t40, fontSize: 12, textAlign: 'center', marginBottom: 6 },
+  inputBar: { paddingHorizontal: 12, paddingTop: 10, borderTopWidth: 1, borderTopColor: C.line, backgroundColor: C.bg },
+  inputRow: { flexDirection: 'row', alignItems: 'flex-end', gap: 8 },
+  input: { flex: 1, minHeight: 48, maxHeight: 120, borderRadius: R.md, backgroundColor: C.surface, borderWidth: 1, borderColor: C.line, color: '#fff', paddingHorizontal: 14, paddingTop: 12, paddingBottom: 12, fontSize: 15.5 },
+  sendWrap: { width: 52, height: 48, borderRadius: R.md, overflow: 'hidden' },
+  send: { flex: 1, alignItems: 'center', justifyContent: 'center' },
 });

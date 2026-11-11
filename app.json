@@ -3,35 +3,43 @@
     "name": "Velvet Cake AI",
     "slug": "velvet-cake-ai",
     "scheme": "velvetai",
-    "version": "1.0.0",
+    "version": "2.0.0",
     "orientation": "portrait",
     "userInterfaceStyle": "dark",
     "backgroundColor": "#0A0A0C",
     "icon": "./assets/icon.png",
-    "ios": {
-      "supportsTablet": false,
-      "bundleIdentifier": "com.lenstedreal.velvetai"
-    },
     "android": {
       "package": "com.lenstedreal.velvetai",
-      "versionCode": 1,
+      "versionCode": 2,
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
-        "backgroundColor": "#140004"
+        "backgroundImage": "./assets/adaptive-bg.png",
+        "backgroundColor": "#140A1C"
       },
-      "permissions": []
-    },
-    "web": {
-      "bundler": "metro",
-      "output": "single",
-      "favicon": "./assets/favicon.png",
-      "name": "Velvet Cake AI",
-      "themeColor": "#0A0A0C",
-      "backgroundColor": "#0A0A0C"
+      "permissions": [],
+      "blockedPermissions": [
+        "android.permission.RECORD_AUDIO"
+      ]
     },
     "plugins": [
       "expo-router",
-      "expo-status-bar"
+      [
+        "expo-splash-screen",
+        {
+          "backgroundColor": "#0A0A0C",
+          "image": "./assets/adaptive-icon.png",
+          "imageWidth": 220
+        }
+      ],
+      [
+        "expo-audio",
+        {
+          "microphonePermission": false,
+          "recordAudioAndroid": false
+        }
+      ],
+      "expo-status-bar",
+      "expo-font"
     ]
   }
 }

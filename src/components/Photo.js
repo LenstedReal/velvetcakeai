@@ -1,23 +1,26 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Image, View, StyleSheet } from 'react-native';
 import { C } from '../theme';
 import { sourceFor } from '../cast';
 
-/** Photo with a soft placeholder, fade-in, and an automatic fallback picture. */
-export default function Photo({ uri, fallback, style, children, radius = 0, source, position }) {
+/**
+ * A picture that always fills its box (cropped, never stretched).
+ * The box needs a size: give `style` a width/height or an aspectRatio.
+ * variant: 'p' portrait, 's' square face, 'w' wide — picks the right cut of a cast picture.
+ */
+export default function Photo({ uri, source, variant = 'p', fallback, style, radius = 0, contain, children }) {
   const [src, setSrc] = useState(uri);
-  React.useEffect(() => { setSrc(uri); }, [uri]);
-  const imgSource = source || sourceFor(src);
-  const [loaded, setLoaded] = useState(false);
+  useEffect(() => { setSrc(uri); }, [uri]);
+  const imgSource = source || sourceFor(src, variant);
   return (
     <View style={[styles.box, { borderRadius: radius }, style]}>
       {!!imgSource && (
         <Image
           source={imgSource}
-          onLoad={() => setLoaded(true)}
+          resizeMode={contain ? 'contain' : 'cover'}
           onError={() => { if (fallback && src !== fallback) setSrc(fallback); }}
-          resizeMode="cover"
-          style={[StyleSheet.absoluteFill, { opacity: loaded ? 1 : 0, borderRadius: radius }]}
+          // explicit 100% size: bundled pictures otherwise keep their own pixel size
+          style={styles.img}
         />
       )}
       {children}
@@ -26,5 +29,6 @@ export default function Photo({ uri, fallback, style, children, radius = 0, sour
 }
 
 const styles = StyleSheet.create({
-  box: { overflow: 'hidden', backgroundColor: C.surface2 },
+  box: { overflow: 'hidden', backgroundColor: C.card },
+  img: { position: 'absolute', top: 0, left: 0, width: '100%', height: '100%' },
 });

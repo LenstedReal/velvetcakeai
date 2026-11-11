@@ -1,13 +1,9 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { Platform } from 'react-native';
 import { api, setToken, setUnauthorizedHandler } from './api';
 import { getItem, setItem, removeItem } from './storage';
 import { setLangValue as setLangRaw } from './i18n';
 
-const setLangValue = (l) => {
-  setLangRaw(l);
-  if (Platform.OS === 'web' && typeof document !== 'undefined') document.documentElement.lang = l;
-};
+const setLangValue = setLangRaw;
 
 const Ctx = createContext(null);
 export const useSession = () => useContext(Ctx);
@@ -21,9 +17,7 @@ const randomId = () => {
 
 const deviceLang = () => {
   try {
-    const l = Platform.OS === 'web'
-      ? navigator.language
-      : Intl.DateTimeFormat().resolvedOptions().locale;
+    const l = Intl.DateTimeFormat().resolvedOptions().locale;
     return /^tr/i.test(l || '') ? 'tr' : 'en';
   } catch { return 'en'; }
 };
@@ -31,6 +25,7 @@ const deviceLang = () => {
 export function SessionProvider({ children }) {
   const [state, setState] = useState({ ready: false, user: null, ageOk: false, lang: 'en', error: null });
   const [limits, setLimits] = useState(null);
+  const [config, setConfig] = useState(null); // server-side settings: ads on/off, banner code
   const [limitHit, setLimitHit] = useState(null); // { kind, limit, reset_at }
   const signingIn = useRef(null);
 
@@ -69,6 +64,7 @@ export function SessionProvider({ children }) {
         }
       }
       setState((s) => ({ ...s, ready: true, user, error: null }));
+      api('/config').then(setConfig).catch(() => {});
     } catch (e) {
       setState((s) => ({ ...s, ready: true, error: e }));
     }
@@ -88,6 +84,7 @@ export function SessionProvider({ children }) {
   const value = useMemo(() => ({
     ...state,
     limits,
+    config,
     refreshLimits,
     limitHit,
     showLimit: (detail) => setLimitHit(detail),
@@ -106,7 +103,7 @@ export function SessionProvider({ children }) {
       const user = await signIn();
       setState((s) => ({ ...s, user }));
     },
-  }), [state, limits, refreshLimits, limitHit, boot, signIn]);
+  }), [state, limits, config, refreshLimits, limitHit, boot, signIn]);
 
   // key={lang}: re-render every screen when the language changes
   return <Ctx.Provider value={value}><React.Fragment key={state.lang}>{children}</React.Fragment></Ctx.Provider>;

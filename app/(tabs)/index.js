@@ -1,46 +1,55 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Image, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { Image, Linking, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { api } from '../../src/api';
-import { t, tv, pick } from '../../src/i18n';
-import { C, F, R } from '../../src/theme';
-import { TILE_ART } from '../../src/cast';
+import { t } from '../../src/i18n';
+import { C, PAD, R } from '../../src/theme';
+import { MARK, TILE_ART } from '../../src/cast';
+import { CONTACT_EMAIL } from '../../src/legal';
 import Photo from '../../src/components/Photo';
-import { AccentFill, Shade } from '../../src/components/Gradient';
-import { Button, Chip, Dot } from '../../src/components/UI';
+import Grid from '../../src/components/Grid';
+import CharacterCard from '../../src/components/CharacterCard';
+import Signature from '../../src/components/Signature';
 import LangSwitch from '../../src/components/LangSwitch';
 import AdSlot from '../../src/components/AdSlot';
-
-const TILES = [
-  { key: 'tile_live', href: '/live', icon: 'flame', art: 'live' },
-  { key: 'tile_roleplay', href: '/roleplay', icon: 'sparkles', art: 'roleplay' },
-  { key: 'tile_roulette', href: '/roulette', icon: 'shuffle', art: 'roulette' },
-  { key: 'tile_generate', href: '/generate', icon: 'camera', art: 'studio' },
-];
+import { AccentFill, CardFill, Glow, Shade, Tint } from '../../src/components/Gradient';
+import { Button, Chip, Dot, FreeBadge, Headline, LiveBadge, PinkBadge } from '../../src/components/UI';
 
 const FILTERS = [
   { id: 'all', key: 'filter_all', test: () => true },
-  { id: 'women', key: 'filter_women', test: (c) => c.gender === 'female' && c.style !== 'anime' },
-  { id: 'men', key: 'filter_men', test: (c) => c.gender === 'male' },
-  { id: 'anime', key: 'filter_anime', test: (c) => c.style === 'anime' },
-  { id: 'new', key: 'filter_new', test: (c) => !!c.is_new },
+  { id: 'women', key: 'filter_women', dot: C.pink, test: (c) => c.gender === 'female' && c.style !== 'anime' },
+  { id: 'men', key: 'filter_men', dot: C.blue, test: (c) => c.gender === 'male' },
+  { id: 'anime', key: 'filter_anime', dot: C.purple5, test: (c) => c.style === 'anime' },
+  { id: 'new', key: 'filter_new', dot: C.yellow, test: (c) => !!c.is_new },
 ];
 
-const compact = (n) => (n >= 1000 ? `${(n / 1000).toFixed(1).replace(/\.0$/, '')}K` : String(n || 0));
+const TILES = [
+  { key: 'tile_roleplay', href: '/roleplay', icon: 'heart', art: 'roleplay' },
+  { key: 'tile_roulette', href: '/roulette', icon: 'dice', art: 'roulette' },
+  { key: 'tile_generate', href: '/generate', icon: 'image', art: 'studio' },
+  { key: 'tile_gallery', href: '/gallery', icon: 'images', art: 'live' },
+];
 
-export default function Discover() {
+const FEATURES = [
+  { key: 'banner_f1', icon: 'image', color: C.pink4 },
+  { key: 'banner_f2', icon: 'flame', color: C.purple4 },
+  { key: 'banner_f3', icon: 'mic', color: C.green4 },
+  { key: 'banner_f4', icon: 'chatbubble-ellipses', color: C.blue },
+  { key: 'banner_f5', icon: 'heart', color: '#F87171' },
+  { key: 'banner_f6', icon: 'color-wand', color: C.yellow },
+];
+
+const FAQ = [1, 2, 3, 4, 5, 6, 7];
+
+export default function Home() {
   const insets = useSafeAreaInsets();
-  const { width } = useWindowDimensions();
-  const W = Math.min(width, 480);
-  const colW = (W - 16 * 2 - 12) / 2;
-  const heroW = W - 32;
   const [chars, setChars] = useState(null);
   const [filter, setFilter] = useState('all');
   const [refreshing, setRefreshing] = useState(false);
   const [slide, setSlide] = useState(0);
-  const hero = useRef(null);
+  const [openFaq, setOpenFaq] = useState(0);
 
   const load = useCallback(async () => {
     try { setChars(await api('/characters')); } catch { setChars((c) => c || []); }
@@ -48,233 +57,358 @@ export default function Discover() {
   useEffect(() => { load(); }, [load]);
 
   const official = useMemo(() => (chars || []).filter((c) => !c.owner_id), [chars]);
-  const heroes = useMemo(() => [...official].sort((a, b) => (b.level || 0) - (a.level || 0)).slice(0, 5), [official]);
+  const heroes = useMemo(() => official.slice(0, 6), [official]);
+  const live = useMemo(() => official.filter((c) => c.has_live).slice(0, 6), [official]);
   const list = useMemo(() => {
-    const f = FILTERS.find((x) => x.id === filter);
+    const f = FILTERS.find((x) => x.id === filter) || FILTERS[0];
     return (chars || []).filter(f.test).sort((a, b) => (b.owner_id ? 1 : 0) - (a.owner_id ? 1 : 0));
   }, [chars, filter]);
 
-  // hero carousel advances by itself, like the old site
+  // the hero changes by itself every 5 seconds, like the old site
   useEffect(() => {
     if (heroes.length < 2) return undefined;
-    const id = setInterval(() => {
-      setSlide((s) => {
-        const n = (s + 1) % heroes.length;
-        if (hero.current) hero.current.scrollTo({ x: n * (heroW + 12), animated: true });
-        return n;
-      });
-    }, 5000);
+    const id = setInterval(() => setSlide((s) => (s + 1) % heroes.length), 5000);
     return () => clearInterval(id);
-  }, [heroes.length, heroW]);
+  }, [heroes.length]);
+
+  const cur = heroes.length ? heroes[slide % heroes.length] : null;
+  const step = (d) => heroes.length && setSlide((s) => (s + d + heroes.length) % heroes.length);
+  const openLive = (id) => router.replace({ pathname: '/live', params: id ? { who: id } : {} });
 
   return (
-    <ScrollView
-      style={{ flex: 1, backgroundColor: C.bg }}
-      contentContainerStyle={{ paddingTop: insets.top + 10, paddingBottom: 28 }}
-      refreshControl={<RefreshControl tintColor={C.accent} refreshing={refreshing} onRefresh={async () => { setRefreshing(true); await load(); setRefreshing(false); }} />}
-    >
+    <View style={styles.fill}>
       {/* header */}
-      <View style={styles.header}>
+      <View style={[styles.header, { paddingTop: insets.top + 8 }]}>
         <View style={styles.brand}>
-          <Image source={require('../../assets/mark.jpg')} style={styles.mark} />
+          <Image source={MARK} style={styles.mark} resizeMode="cover" />
           <View>
             <Text style={styles.brandName}>VELVET CAKE AI</Text>
-            <View style={styles.freeBadge}><Text style={styles.freeText}>{t('free')}</Text></View>
+            <Signature size={17} center={false} style={{ marginTop: -3 }} />
           </View>
         </View>
         <LangSwitch />
       </View>
 
-      {/* hero carousel */}
-      {!chars && <View style={[styles.heroCard, { width: heroW, height: heroW * 1.05, marginHorizontal: 16, backgroundColor: C.surface2 }]} />}
-      {heroes.length > 0 && (
-        <>
-          <ScrollView ref={hero} horizontal pagingEnabled={false} snapToInterval={heroW + 12} decelerationRate="fast"
-            showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 16, gap: 12 }}
-            onScroll={(e) => setSlide(Math.round(e.nativeEvent.contentOffset.x / (heroW + 12)))} scrollEventThrottle={32}>
-            {heroes.map((c, i) => (
-              <Pressable key={c.id} testID={i === 0 ? 'featured-card' : undefined} onPress={() => router.push(`/character/${c.id}`)}>
-                <Photo uri={c.image} fallback={c.fallback_image} radius={R.xl} style={[styles.heroCard, { width: heroW, height: heroW * 1.05 }]}>
-                  <Shade from={0.35} />
-                  <View style={styles.heroTop}>
-                    <View style={styles.live}><View style={styles.liveDot} /><Text style={styles.liveText}>{t('badge_live')}</Text></View>
-                    <View style={styles.heroPill}><Ionicons name="sparkles" size={12} color={C.free} /><Text style={styles.heroPillText}>{t('hero_badge')}</Text></View>
+      <ScrollView
+        style={styles.fill}
+        contentContainerStyle={{ paddingBottom: 0 }}
+        refreshControl={<RefreshControl tintColor={C.pink} colors={[C.pink]} refreshing={refreshing} onRefresh={async () => { setRefreshing(true); await load(); setRefreshing(false); }} />}
+      >
+        {/* hero */}
+        <View style={styles.hero}>
+          <Glow color="236,72,153" side="left" />
+          <Glow color="168,85,247" side="right" />
+          <View style={styles.heroCardWrap}>
+            {cur ? (
+              <Pressable testID="hero-card" onPress={() => router.push(`/character/${cur.id}`)}>
+                <Photo uri={cur.image} fallback={cur.fallback_image} variant="p" radius={R.xl} style={styles.heroCard}>
+                  <Shade from={0.55} strength={0.7} />
+                  <View style={styles.heroPills}>
+                    {cur.has_live && <LiveBadge round label={t('badge_live')} />}
+                    <View style={styles.freePill}><Text style={styles.freePillText}>{t('badge_free')}</Text></View>
                   </View>
-                  <View style={styles.heroText}>
-                    <Text style={styles.heroKicker}>{t('hero_title')} <Text style={{ color: C.accent }}>{t('hero_title2')}</Text></Text>
-                    <View style={styles.nameRow}>
-                      <Text style={styles.heroName}>{c.name}</Text>
-                      <Text style={styles.heroAge}>{c.age}</Text>
+                  <View style={styles.heroName}>
+                    <Text style={styles.heroNameText}>{cur.name}</Text>
+                    <View style={styles.onlineRow}>
+                      <Dot size={8} border={false} />
+                      <Text style={styles.onlineText}>{t('online_now')}</Text>
                     </View>
-                    {!!pick(c, 'tagline') && <Text style={styles.quote} numberOfLines={2}>“{pick(c, 'tagline')}”</Text>}
-                    <Button testID={i === 0 ? 'featured-message' : undefined} title={t('hero_cta')} icon="chatbubble-ellipses"
-                      onPress={() => router.push(`/chat/${c.id}`)} style={{ marginTop: 14 }} />
                   </View>
                 </Photo>
               </Pressable>
+            ) : (
+              <View style={[styles.heroCard, { backgroundColor: C.card, borderRadius: R.xl }]} />
+            )}
+            {heroes.length > 1 && (
+              <>
+                <Pressable testID="hero-prev" onPress={() => step(-1)} hitSlop={8} style={[styles.chev, { left: 8 }]}>
+                  <Ionicons name="chevron-back" size={22} color="#fff" />
+                </Pressable>
+                <Pressable testID="hero-next" onPress={() => step(1)} hitSlop={8} style={[styles.chev, { right: 8 }]}>
+                  <Ionicons name="chevron-forward" size={22} color="#fff" />
+                </Pressable>
+              </>
+            )}
+          </View>
+          <View style={styles.dots}>
+            {heroes.map((c, i) => (
+              <Pressable key={c.id} onPress={() => setSlide(i)} hitSlop={6}>
+                <View style={[styles.dot, i === slide % Math.max(heroes.length, 1) && styles.dotOn]} />
+              </Pressable>
+            ))}
+          </View>
+
+          <PinkBadge label={t('free')} extra={t('hero_badge_extra')} style={{ marginTop: 22 }} />
+          <Headline a={t('hero_title')} b={t('hero_title2')} size={36} center style={{ marginTop: 14 }} />
+          <Text style={styles.heroBody}>{t('hero_body')}</Text>
+          <Button testID="hero-chat" title={t('hero_cta')} icon="chatbubble-ellipses" disabled={!cur}
+            onPress={() => cur && router.push(`/chat/${cur.id}`)} style={{ alignSelf: 'stretch', marginTop: 20 }} />
+          <Button testID="hero-generate" variant="outline" title={t('hero_generate')} icon="image"
+            onPress={() => router.push('/generate')} style={{ alignSelf: 'stretch', marginTop: 12 }} />
+          <View style={styles.trust}>
+            <View style={styles.trustItem}><Dot size={8} border={false} /><Text style={styles.trustText}>{t('hero_t1')}</Text></View>
+            <View style={styles.trustItem}><Ionicons name="sparkles" size={14} color={C.pink4} /><Text style={styles.trustText}>{t('hero_t2', { n: official.length || 15 })}</Text></View>
+            <View style={styles.trustItem}><Ionicons name="mic" size={14} color={C.purple4} /><Text style={styles.trustText}>{t('hero_t3')}</Text></View>
+          </View>
+        </View>
+
+        {/* stories */}
+        <View style={styles.storiesWrap}>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.stories}>
+            <Pressable testID="story-create" onPress={() => router.replace('/create')} style={styles.story}>
+              <View style={styles.storyCreate}><Ionicons name="add" size={26} color={C.t50} /></View>
+              <Text numberOfLines={1} style={[styles.storyName, { color: C.t60 }]}>{t('story_create')}</Text>
+            </Pressable>
+            {official.map((c) => (
+              <Pressable key={c.id} testID="story" onPress={() => router.push(`/story/${c.id}`)} style={styles.story}>
+                <View>
+                  <AccentFill style={styles.ring}>
+                    <View style={styles.ringInner}>
+                      <Photo uri={c.image} fallback={c.fallback_image} variant="s" radius={29} style={styles.storyImg} />
+                    </View>
+                  </AccentFill>
+                  <View style={styles.storyDot} />
+                </View>
+                <Text numberOfLines={1} style={styles.storyName}>{c.name}</Text>
+              </Pressable>
             ))}
           </ScrollView>
-          <View style={styles.dots}>
-            {heroes.map((c, i) => <View key={c.id} style={[styles.dot, i === slide && styles.dotOn]} />)}
-          </View>
-        </>
-      )}
+        </View>
 
-      {/* stories */}
-      {official.length > 0 && (
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.stories}>
-          {official.map((c) => (
-            <Pressable key={c.id} testID="story" onPress={() => router.push(`/story/${c.id}`)} style={styles.story}>
-              <AccentFill style={styles.ring}>
-                <View style={styles.ringInner}><Photo uri={c.image} fallback={c.fallback_image} radius={30} style={styles.storyImg} /></View>
-              </AccentFill>
-              <Text numberOfLines={1} style={styles.storyName}>{c.name}</Text>
+        {/* live action */}
+        {live.length > 0 && (
+          <View style={styles.section}>
+            <View style={styles.titleRow}>
+              <Text style={styles.h2}>{t('live_section')}</Text>
+              <FreeBadge small label={t('badge_free')} style={{ alignSelf: 'flex-start', marginTop: 4 }} />
+            </View>
+            <Text style={styles.sectionSub}>{t('live_section_sub')}</Text>
+            <Pressable testID="live-all" onPress={() => openLive()} hitSlop={8} style={{ alignSelf: 'flex-start', marginTop: 10, marginBottom: 16 }}>
+              <Text style={styles.viewAll}>{t('view_all')}</Text>
             </Pressable>
-          ))}
-        </ScrollView>
-      )}
-
-      {/* feature tiles with artwork */}
-      <View style={styles.tiles}>
-        {TILES.map((tile) => (
-          <Pressable key={tile.href} testID={`tile-${tile.key}`} onPress={() => router.push(tile.href)}
-            style={({ pressed }) => [{ width: colW, opacity: pressed ? 0.85 : 1 }]}>
-            <Photo source={TILE_ART[tile.art]} radius={R.md} style={{ width: colW, height: 92 }}>
-              <View style={styles.tileShade} />
-              <View style={styles.tileText}>
-                <View style={styles.tileIcon}><Ionicons name={tile.icon} size={15} color="#fff" /></View>
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.tileTitle} numberOfLines={1}>{t(tile.key)}</Text>
-                  <Text style={styles.tileSub} numberOfLines={1}>{t(`${tile.key}_sub`)}</Text>
-                </View>
-              </View>
-            </Photo>
-          </Pressable>
-        ))}
-      </View>
-
-      <AdSlot style={{ marginTop: 20 }} />
-
-      {/* cast */}
-      <View style={styles.castHead}>
-        <Text style={styles.castTitle}>{t('cast_title')}</Text>
-        <Text style={styles.castSub}>{t('cast_sub')}</Text>
-      </View>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
-        {FILTERS.map((f) => (
-          <Chip key={f.id} label={t(f.key)} active={filter === f.id} onPress={() => setFilter(f.id)} />
-        ))}
-      </ScrollView>
-
-      <View style={styles.grid}>
-        {list.map((c) => (
-          <Pressable key={c.id} testID="character-card" onPress={() => router.push(`/character/${c.id}`)}
-            style={({ pressed }) => [styles.card, { width: colW, transform: [{ scale: pressed ? 0.98 : 1 }] }]}>
-            <Photo uri={c.image} fallback={c.fallback_image} style={{ width: colW, height: colW * 1.12 }}>
-              <Shade from={0.6} strength={0.85} />
-              <View style={styles.badges}>
-                {c.is_new ? <View style={styles.newBadge}><Text style={styles.badgeText}>{t('badge_new')}</Text></View> : <View />}
-                <View style={styles.lvBadge}><Text style={styles.lvText}>{t('lv', { n: c.level || 1 })}</Text></View>
-              </View>
-              <View style={styles.cardName}>
-                <Text numberOfLines={1} style={styles.cardNameText}>{c.name}<Text style={styles.cardAge}>  {c.age}</Text></Text>
-                <Dot />
-              </View>
-            </Photo>
-            <View style={styles.cardBody}>
-              <Text numberOfLines={2} style={styles.cardDesc}>{pick(c, 'description') || pick(c, 'occupation')}</Text>
-              <View style={styles.tagRow}>
-                {(c.personality || []).slice(0, 2).map((p) => (
-                  <View key={p} style={styles.tag}><Text style={styles.tagText} numberOfLines={1}>{tv(p)}</Text></View>
-                ))}
-              </View>
-              <View style={styles.cardFoot}>
-                <View style={styles.stat}><Ionicons name="chatbubble-ellipses" size={12} color={C.faint} /><Text style={styles.statText}>{compact(c.message_count)}</Text></View>
-                <Pressable testID="card-chat" onPress={() => router.push(`/chat/${c.id}`)}>
-                  <AccentFill style={styles.chatBtn}><Text style={styles.chatBtnText}>{t('chat_now')}</Text></AccentFill>
+            <Grid items={live} cols={2} gap={12} renderItem={(c) => (
+              <View>
+                <Pressable testID="live-card" onPress={() => openLive(c.id)}>
+                  <Photo uri={c.image} fallback={c.fallback_image} variant="p" radius={R.md} style={styles.liveCard}>
+                    <Shade from={0.5} strength={0.8} />
+                    <View style={styles.liveTop}><LiveBadge label={t('badge_live')} /></View>
+                    <View style={styles.liveInfo}>
+                      <Text style={styles.liveName} numberOfLines={1}>{c.name}</Text>
+                      <Text style={styles.liveAge}>{t('years', { n: c.age })}</Text>
+                    </View>
+                  </Photo>
+                </Pressable>
+                <Pressable onPress={() => openLive(c.id)} style={({ pressed }) => [styles.startLive, pressed && { opacity: 0.8 }]}>
+                  <Tint strong style={styles.startLiveFill}><Text style={styles.startLiveText}>{t('start_live')}</Text></Tint>
                 </Pressable>
               </View>
-            </View>
-          </Pressable>
-        ))}
-      </View>
+            )} />
+          </View>
+        )}
 
-      {/* create banner */}
-      <Pressable testID="create-banner" onPress={() => router.replace('/create')} style={{ paddingHorizontal: 16, marginTop: 22 }}>
-        <AccentFill style={styles.banner}>
-          <View style={styles.freeBadgeDark}><Text style={styles.freeText}>{t('free')}</Text></View>
-          <Text style={styles.bannerTitle}>{t('banner_title')}</Text>
-          <Text style={styles.bannerSub}>{t('banner_sub')}</Text>
-          <View style={styles.bannerBtn}><Ionicons name="sparkles" size={15} color={C.accent2} /><Text style={styles.bannerBtnText}>{t('banner_cta')}</Text></View>
-        </AccentFill>
-      </Pressable>
-    </ScrollView>
+        {/* more to explore */}
+        <View style={[styles.section, { paddingTop: 0 }]}>
+          <Text style={styles.h2}>{t('explore')}</Text>
+          <Grid style={{ marginTop: 14 }} items={TILES} cols={2} gap={12} keyOf={(x) => x.key} renderItem={(tile) => (
+            <Pressable testID={`tile-${tile.key}`} onPress={() => router.push(tile.href)} style={({ pressed }) => [pressed && { opacity: 0.85 }]}>
+              <Photo source={TILE_ART[tile.art]} radius={R.md} style={styles.tile}>
+                <View style={styles.tileShade} />
+                <View style={styles.tileText}>
+                  <AccentFill style={styles.tileIcon}><Ionicons name={tile.icon} size={15} color="#fff" /></AccentFill>
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.tileTitle} numberOfLines={1}>{t(tile.key)}</Text>
+                    <Text style={styles.tileSub} numberOfLines={1}>{t(`${tile.key}_sub`)}</Text>
+                  </View>
+                </View>
+              </Photo>
+            </Pressable>
+          )} />
+        </View>
+
+        <AdSlot style={{ marginBottom: 12 }} />
+
+        {/* characters */}
+        <View style={styles.section}>
+          <Text style={styles.h1}>{t('cast_title')}</Text>
+          <Text style={styles.sectionSub}>
+            {t('cast_sub')} <Text style={{ color: C.pink4, fontWeight: '600' }}>{t('cast_free')}</Text>
+          </Text>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips} style={{ marginHorizontal: -PAD }}>
+            {FILTERS.map((f) => (
+              <Chip key={f.id} testID={`filter-${f.id}`} label={t(f.key)} dot={f.dot} active={filter === f.id} onPress={() => setFilter(f.id)} />
+            ))}
+          </ScrollView>
+          {!chars && (
+            <Grid items={[{ id: 'a' }, { id: 'b' }, { id: 'c' }, { id: 'd' }]} cols={2} gap={12}
+              renderItem={() => <View style={styles.skeleton} />} />
+          )}
+          <Grid items={list} cols={2} gap={12} renderItem={(c) => <CharacterCard c={c} />} />
+        </View>
+
+        {/* create banner */}
+        <View style={[styles.section, { paddingTop: 4 }]}>
+          <CardFill style={styles.banner}>
+            <FreeBadge label={t('free')} extra={t('banner_extra')} style={{ alignSelf: 'flex-start' }} />
+            <Headline a={t('banner_title')} b={t('banner_title2')} size={27} style={{ marginTop: 14 }} />
+            <Text style={styles.bannerBody}>{t('banner_body')}</Text>
+            <Grid style={{ marginTop: 16 }} items={FEATURES} cols={2} gap={10} keyOf={(f) => f.key} renderItem={(f) => (
+              <View style={styles.feature}>
+                <Ionicons name={f.icon} size={15} color={f.color} />
+                <Text style={styles.featureText} numberOfLines={1}>{t(f.key)}</Text>
+              </View>
+            )} />
+            <Button testID="create-banner" title={t('banner_cta')} icon="sparkles" onPress={() => router.replace('/create')} style={{ marginTop: 20 }} />
+            <Signature made style={{ marginTop: 18 }} />
+          </CardFill>
+        </View>
+
+        {/* faq */}
+        <View style={styles.faq}>
+          <FreeBadge label={t('faq_badge')} />
+          <Text style={[styles.h1, { textAlign: 'center', marginTop: 14 }]}>{t('faq_title')}</Text>
+          <Text style={[styles.sectionSub, { textAlign: 'center' }]}>{t('faq_sub')}</Text>
+          <View style={{ marginTop: 20, gap: 10 }}>
+            {FAQ.map((n) => {
+              const open = openFaq === n;
+              return (
+                <Pressable key={n} testID="faq-item" onPress={() => setOpenFaq(open ? 0 : n)} style={styles.faqItem}>
+                  <View style={styles.faqHead}>
+                    <Text style={styles.faqQ}>{t(`faq_q${n}`)}</Text>
+                    <Ionicons name={open ? 'chevron-up' : 'chevron-down'} size={19} color={C.pink4} />
+                  </View>
+                  {open && <Text style={styles.faqA}>{t(`faq_a${n}`)}</Text>}
+                </Pressable>
+              );
+            })}
+          </View>
+          <Text style={styles.faqMore}>{t('faq_more')}</Text>
+          <Pressable onPress={() => Linking.openURL(`mailto:${CONTACT_EMAIL}`).catch(() => {})} hitSlop={8}>
+            <Text style={styles.faqContact}>{t('faq_contact')}</Text>
+          </Pressable>
+          <Signature made style={{ marginTop: 22 }} />
+        </View>
+
+        {/* footer */}
+        <View style={styles.footer}>
+          <View style={styles.footBrand}>
+            <Image source={MARK} style={styles.footMark} resizeMode="cover" />
+            <View>
+              <Text style={styles.footName}>VELVET CAKE AI</Text>
+              <Signature size={20} center={false} style={{ marginTop: -2 }} />
+            </View>
+          </View>
+          <Text style={styles.footAbout}>{t('footer_about')}</Text>
+          <Text selectable style={styles.footMail}>{CONTACT_EMAIL}</Text>
+
+          <Text style={styles.footHead}>{t('legal')}</Text>
+          {[['terms', 'terms'], ['privacy', 'privacy'], ['age', 'age_policy']].map(([kind, key]) => (
+            <Pressable key={kind} testID={`foot-${kind}`} onPress={() => router.push(`/legal/${kind}`)} hitSlop={6}>
+              <Text style={styles.footLink}>{t(key)}</Text>
+            </Pressable>
+          ))}
+          <Pressable onPress={() => Linking.openURL(`mailto:${CONTACT_EMAIL}`).catch(() => {})} hitSlop={6}>
+            <Text style={styles.footLink}>{t('contact')}</Text>
+          </Pressable>
+
+          <Tint style={styles.footFree}>
+            <Ionicons name="sparkles" size={16} color={C.pink4} />
+            <Text style={styles.footFreeText}>
+              <Text style={{ color: '#fff', fontWeight: '700' }}>{t('free')}</Text> {t('footer_free_rest')}
+            </Text>
+          </Tint>
+
+          <Text style={styles.footRights}>{t('footer_rights')}</Text>
+          <Text style={styles.footNote}>{t('footer_note')}</Text>
+        </View>
+      </ScrollView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, marginBottom: 14 },
-  brand: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  mark: { width: 42, height: 42, borderRadius: 12 },
-  brandName: { color: '#F9A8D4', fontSize: 17, fontWeight: '800', letterSpacing: 1, fontFamily: F.body },
-  freeBadge: { alignSelf: 'flex-start', marginTop: 3, paddingHorizontal: 6, paddingVertical: 1, borderRadius: 5, backgroundColor: 'rgba(52,211,153,0.16)', borderWidth: 1, borderColor: 'rgba(52,211,153,0.35)' },
-  freeBadgeDark: { alignSelf: 'flex-start', paddingHorizontal: 8, paddingVertical: 2, borderRadius: 6, backgroundColor: 'rgba(0,0,0,0.3)' },
-  freeText: { color: C.free, fontSize: 10, fontWeight: '800', letterSpacing: 0.5, fontFamily: F.body },
-  heroCard: { borderRadius: R.xl },
-  heroTop: { position: 'absolute', top: 14, left: 14, right: 14, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  live: { flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: '#EF4444', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 6 },
-  liveDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: '#fff' },
-  liveText: { color: '#fff', fontSize: 10, fontWeight: '800', letterSpacing: 1, fontFamily: F.body },
-  heroPill: { flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: 'rgba(10,10,12,0.6)', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 12 },
-  heroPillText: { color: C.free, fontSize: 11, fontWeight: '700', fontFamily: F.body },
-  heroText: { position: 'absolute', left: 18, right: 18, bottom: 18 },
-  heroKicker: { color: '#fff', fontSize: 13, fontWeight: '700', fontFamily: F.body, opacity: 0.9 },
-  nameRow: { flexDirection: 'row', alignItems: 'baseline', gap: 10, marginTop: 2 },
-  heroName: { color: '#fff', fontSize: 36, fontFamily: F.display, fontWeight: '700' },
-  heroAge: { color: 'rgba(255,255,255,0.8)', fontSize: 22, fontFamily: F.body, fontWeight: '300' },
-  quote: { color: '#fff', fontSize: 15, fontFamily: F.display, fontStyle: 'italic', marginTop: 4, lineHeight: 21 },
-  dots: { flexDirection: 'row', justifyContent: 'center', gap: 6, marginTop: 10 },
-  dot: { width: 6, height: 6, borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.2)' },
-  dotOn: { width: 18, backgroundColor: C.accent },
-  stories: { paddingHorizontal: 16, gap: 12, paddingTop: 18 },
-  story: { width: 68, alignItems: 'center' },
-  ring: { width: 66, height: 66, borderRadius: 33, alignItems: 'center', justifyContent: 'center' },
+  fill: { flex: 1, backgroundColor: C.bg },
+  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: PAD, paddingBottom: 8, backgroundColor: 'rgba(10,10,12,0.97)', borderBottomWidth: 1, borderBottomColor: C.lineSoft },
+  brand: { flexDirection: 'row', alignItems: 'center', gap: 10, flexShrink: 1 },
+  mark: { width: 40, height: 40, borderRadius: 11 },
+  brandName: { color: C.pink3, fontSize: 16, fontWeight: '800', letterSpacing: 1.2 },
+
+  hero: { paddingHorizontal: PAD, paddingTop: 22, paddingBottom: 30, alignItems: 'center' },
+  heroCardWrap: { width: '86%' },
+  heroCard: { width: '100%', aspectRatio: 0.75 },
+  heroPills: { position: 'absolute', top: 14, right: 14, alignItems: 'flex-end', gap: 8 },
+  freePill: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 12, backgroundColor: 'rgba(16,185,129,0.25)', borderWidth: 1, borderColor: 'rgba(16,185,129,0.4)' },
+  freePillText: { color: C.emerald, fontSize: 11, fontWeight: '800' },
+  heroName: { position: 'absolute', left: 20, right: 20, bottom: 20 },
+  heroNameText: { color: '#fff', fontSize: 25, fontWeight: '800' },
+  onlineRow: { flexDirection: 'row', alignItems: 'center', gap: 7, marginTop: 4 },
+  onlineText: { color: C.t70, fontSize: 13.5 },
+  chev: { position: 'absolute', top: '46%', width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(0,0,0,0.5)' },
+  dots: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 8, marginTop: 14 },
+  dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: 'rgba(255,255,255,0.3)' },
+  dotOn: { width: 24, backgroundColor: C.pink },
+  heroBody: { color: C.t60, fontSize: 16, lineHeight: 24, textAlign: 'center', marginTop: 12 },
+  trust: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 18, marginTop: 22 },
+  trustItem: { flexDirection: 'row', alignItems: 'center', gap: 7 },
+  trustText: { color: C.t40, fontSize: 13 },
+
+  storiesWrap: { borderTopWidth: 1, borderBottomWidth: 1, borderColor: C.lineSoft, paddingVertical: 14 },
+  stories: { paddingHorizontal: PAD, gap: 14 },
+  story: { width: 70, alignItems: 'center' },
+  storyCreate: { width: 66, height: 66, borderRadius: 33, borderWidth: 2, borderColor: 'rgba(255,255,255,0.2)', borderStyle: 'dashed', alignItems: 'center', justifyContent: 'center', backgroundColor: C.surface },
+  ring: { width: 66, height: 66, borderRadius: 33, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   ringInner: { width: 62, height: 62, borderRadius: 31, backgroundColor: C.bg, alignItems: 'center', justifyContent: 'center' },
   storyImg: { width: 58, height: 58 },
-  storyName: { color: C.sub, fontSize: 11.5, marginTop: 5, fontFamily: F.body },
-  tiles: { flexDirection: 'row', flexWrap: 'wrap', gap: 12, paddingHorizontal: 16, marginTop: 20 },
+  storyDot: { position: 'absolute', right: 2, bottom: 2, width: 14, height: 14, borderRadius: 7, backgroundColor: C.green, borderWidth: 2, borderColor: C.bg },
+  storyName: { color: '#fff', fontSize: 12, marginTop: 6, maxWidth: 70 },
+
+  section: { paddingHorizontal: PAD, paddingVertical: 30 },
+  titleRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 10 },
+  h1: { color: '#fff', fontSize: 27, fontWeight: '800', lineHeight: 33 },
+  h2: { color: '#fff', fontSize: 23, fontWeight: '800', lineHeight: 29 },
+  sectionSub: { color: C.t60, fontSize: 14.5, lineHeight: 21, marginTop: 8 },
+  viewAll: { color: C.pink4, fontSize: 14, fontWeight: '600' },
+  liveCard: { width: '100%', aspectRatio: 0.75 },
+  liveTop: { position: 'absolute', top: 8, left: 8 },
+  liveInfo: { position: 'absolute', left: 12, right: 12, bottom: 10 },
+  liveName: { color: '#fff', fontSize: 15, fontWeight: '600' },
+  liveAge: { color: C.t60, fontSize: 12.5, marginTop: 1 },
+  startLive: { marginTop: 8, borderRadius: 10, overflow: 'hidden', borderWidth: 1, borderColor: 'rgba(236,72,153,0.3)' },
+  startLiveFill: { height: 38, alignItems: 'center', justifyContent: 'center' },
+  startLiveText: { color: C.pink4, fontSize: 14, fontWeight: '600' },
+
+  tile: { width: '100%', height: 92 },
   tileShade: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(10,10,12,0.5)' },
-  tileText: { position: 'absolute', left: 10, right: 10, bottom: 10, flexDirection: 'row', alignItems: 'center', gap: 8 },
-  tileIcon: { width: 30, height: 30, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(236,72,153,0.85)' },
-  tileTitle: { color: '#fff', fontSize: 14, fontWeight: '800', fontFamily: F.body },
-  tileSub: { color: 'rgba(255,255,255,0.75)', fontSize: 11.5, fontFamily: F.body },
-  castHead: { paddingHorizontal: 16, marginTop: 28 },
-  castTitle: { color: C.text, fontSize: 22, fontWeight: '800', fontFamily: F.body },
-  castSub: { color: C.sub, fontSize: 13.5, marginTop: 3, fontFamily: F.body },
-  chips: { paddingHorizontal: 16, gap: 8, paddingVertical: 14 },
-  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12, paddingHorizontal: 16 },
-  card: { borderRadius: R.lg, overflow: 'hidden', backgroundColor: C.surface, borderWidth: 1, borderColor: C.line },
-  badges: { position: 'absolute', top: 8, left: 8, right: 8, flexDirection: 'row', justifyContent: 'space-between' },
-  newBadge: { backgroundColor: C.accent, paddingHorizontal: 7, paddingVertical: 2, borderRadius: 6 },
-  badgeText: { color: '#fff', fontSize: 10, fontWeight: '800', fontFamily: F.body },
-  lvBadge: { backgroundColor: 'rgba(147,51,234,0.75)', paddingHorizontal: 7, paddingVertical: 2, borderRadius: 6 },
-  lvText: { color: '#fff', fontSize: 10, fontWeight: '800', fontFamily: F.body },
-  cardName: { position: 'absolute', left: 10, right: 10, bottom: 8, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 6 },
-  cardNameText: { color: '#fff', fontSize: 17, fontWeight: '800', fontFamily: F.body, flexShrink: 1 },
-  cardAge: { color: 'rgba(255,255,255,0.75)', fontSize: 14, fontWeight: '400' },
-  cardBody: { padding: 10 },
-  cardDesc: { color: C.sub, fontSize: 12.5, lineHeight: 17, minHeight: 34, fontFamily: F.body },
-  tagRow: { flexDirection: 'row', gap: 5, marginTop: 8, overflow: 'hidden' },
-  tag: { paddingHorizontal: 7, paddingVertical: 2, borderRadius: 6, backgroundColor: 'rgba(236,72,153,0.16)', flexShrink: 1 },
-  tagText: { color: '#F9A8D4', fontSize: 10.5, fontWeight: '600', fontFamily: F.body },
-  cardFoot: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 10 },
-  stat: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  statText: { color: C.faint, fontSize: 11.5, fontFamily: F.body },
-  chatBtn: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 14 },
-  chatBtnText: { color: '#fff', fontSize: 12, fontWeight: '800', fontFamily: F.body },
-  banner: { borderRadius: R.xl, padding: 20 },
-  bannerTitle: { color: '#fff', fontSize: 22, fontWeight: '800', marginTop: 10, lineHeight: 28, fontFamily: F.body },
-  bannerSub: { color: 'rgba(255,255,255,0.85)', fontSize: 14, marginTop: 6, fontFamily: F.body },
-  bannerBtn: { flexDirection: 'row', alignItems: 'center', gap: 7, alignSelf: 'flex-start', backgroundColor: '#fff', paddingHorizontal: 16, height: 42, borderRadius: 21, marginTop: 16 },
-  bannerBtnText: { color: C.accent2, fontSize: 14, fontWeight: '800', fontFamily: F.body },
+  tileText: { position: 'absolute', left: 10, right: 10, bottom: 10, flexDirection: 'row', alignItems: 'center', gap: 9 },
+  tileIcon: { width: 32, height: 32, borderRadius: 10, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
+  tileTitle: { color: '#fff', fontSize: 14.5, fontWeight: '700' },
+  tileSub: { color: C.t70, fontSize: 12 },
+
+  chips: { paddingHorizontal: PAD, gap: 8, paddingTop: 18, paddingBottom: 18 },
+  skeleton: { width: '100%', aspectRatio: 0.58, borderRadius: R.lg, backgroundColor: C.surface },
+
+  banner: { borderRadius: R.xl, borderWidth: 1, borderColor: C.line, padding: 22, overflow: 'hidden' },
+  bannerBody: { color: C.t60, fontSize: 15, lineHeight: 22, marginTop: 12 },
+  feature: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  featureText: { color: C.t70, fontSize: 13.5, flexShrink: 1 },
+
+  faq: { backgroundColor: C.deep, paddingHorizontal: PAD, paddingVertical: 36 },
+  faqItem: { borderRadius: R.lg, borderWidth: 1, borderColor: C.line, backgroundColor: C.surface, padding: 16 },
+  faqHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
+  faqQ: { flex: 1, color: '#fff', fontSize: 15.5, fontWeight: '600', lineHeight: 21 },
+  faqA: { color: C.t60, fontSize: 14.5, lineHeight: 22, marginTop: 12 },
+  faqMore: { color: C.t50, fontSize: 14.5, textAlign: 'center', marginTop: 28 },
+  faqContact: { color: C.pink4, fontSize: 15, fontWeight: '600', textAlign: 'center', marginTop: 10 },
+
+  footer: { backgroundColor: C.deep, borderTopWidth: 1, borderTopColor: C.lineSoft, paddingHorizontal: PAD, paddingTop: 32, paddingBottom: 36 },
+  footBrand: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  footMark: { width: 56, height: 56, borderRadius: 14 },
+  footName: { color: C.pink3, fontSize: 19, fontWeight: '800', letterSpacing: 1.5 },
+  footAbout: { color: C.t50, fontSize: 14, lineHeight: 21, marginTop: 16 },
+  footMail: { color: C.t40, fontSize: 13, marginTop: 10 },
+  footHead: { color: '#fff', fontSize: 16, fontWeight: '700', marginTop: 26, marginBottom: 4 },
+  footLink: { color: C.t50, fontSize: 14.5, paddingVertical: 8 },
+  footFree: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 14, borderRadius: R.md, borderWidth: 1, borderColor: 'rgba(236,72,153,0.2)', marginTop: 22, overflow: 'hidden' },
+  footFreeText: { flex: 1, color: C.t80, fontSize: 13.5, lineHeight: 19 },
+  footRights: { color: C.t40, fontSize: 13, marginTop: 24 },
+  footNote: { color: C.t30, fontSize: 12, marginTop: 6 },
 });

@@ -1,6 +1,6 @@
 name: Android APK
 
-# Builds an installable APK (package com.lenstedreal.velvetai) and publishes it
+# Builds the installable APK (package com.lenstedreal.velvetai) and publishes it
 # under Releases → "Latest APK". Runs on every push to main and on demand.
 on:
   workflow_dispatch:
@@ -8,9 +8,10 @@ on:
     branches: [main]
     paths-ignore:
       - 'backend/**'
+      - 'site/**'
       - 'render.yaml'
-      - '**.md'
       - 'vercel.json'
+      - '**.md'
 
 permissions:
   contents: write
@@ -22,7 +23,16 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 75
+    env:
+      # Optional: your own signing key (Settings → Secrets and variables → Actions)
+      KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+      KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+      KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+      KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+      # Optional: a public repository that only holds the APK (needed when this repository is private)
+      APK_REPO_TOKEN: ${{ secrets.APK_REPO_TOKEN }}
+      APK_REPO: ${{ vars.APK_REPO || 'LenstedReal/velvetcakeai-apk' }}
     steps:
       - uses: actions/checkout@v4
 
@@ -39,31 +49,60 @@ jobs:
       - name: Install packages
         run: npm ci
 
-      - name: Check React versions
-        run: node scripts/check-react.mjs
+      - name: Read the version
+        run: echo "APP_VERSION=$(node -p "require('./app.json').expo.version")" >> "$GITHUB_ENV"
 
       - name: Generate the Android project
         run: npx expo prebuild --platform android --clean
         env:
           CI: 1
 
+      - name: Gradle settings
+        working-directory: android
+        run: |
+          sed -i -e '/^org.gradle.jvmargs=/d' -e '/^android.enableMinifyInReleaseBuilds=/d' -e '/^android.enableShrinkResourcesInReleaseBuilds=/d' gradle.properties
+          {
+            echo 'org.gradle.jvmargs=-Xmx3g -XX:MaxMetaspaceSize=1g'
+            echo 'android.enableMinifyInReleaseBuilds=false'
+            echo 'android.enableShrinkResourcesInReleaseBuilds=false'
+          } >> gradle.properties
+
       - name: Build the APK
         working-directory: android
-        run: ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=arm64-v8a,armeabi-v7a
+        run: |
+          ARGS="--no-daemon -PreactNativeArchitectures=arm64-v8a,armeabi-v7a"
+          if [ -n "$KEYSTORE_B64" ] && [ -n "$KEYSTORE_PASSWORD" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/release.keystore"
+            ARGS="$ARGS -Pandroid.injected.signing.store.file=$RUNNER_TEMP/release.keystore"
+            ARGS="$ARGS -Pandroid.injected.signing.store.password=$KEYSTORE_PASSWORD"
+            ARGS="$ARGS -Pandroid.injected.signing.key.alias=${KEY_ALIAS:-velvet}"
+            ARGS="$ARGS -Pandroid.injected.signing.key.password=${KEY_PASSWORD:-$KEYSTORE_PASSWORD}"
+            echo "Signing with the project's own key."
+          else
+            echo "No signing key configured: signing with the template key."
+          fi
+          ./gradlew assembleRelease $ARGS
 
       - name: Rename
         run: cp android/app/build/outputs/apk/release/app-release.apk velvet-cake-ai.apk
-
-      - uses: actions/upload-artifact@v4
-        with:
-          name: velvet-cake-ai-apk
-          path: velvet-cake-ai.apk
 
       - name: Publish to Releases
         uses: softprops/action-gh-release@v2
         with:
           tag_name: apk-latest
           name: Latest APK
-          body: "Velvet Cake AI — latest Android build (commit ${{ github.sha }})."
+          body: "Velvet Cake AI ${{ env.APP_VERSION }} — latest Android build (commit ${{ github.sha }})."
+          files: velvet-cake-ai.apk
+          make_latest: true
+
+      - name: Publish to the public download repository
+        if: env.APK_REPO_TOKEN != ''
+        uses: softprops/action-gh-release@v2
+        with:
+          repository: ${{ env.APK_REPO }}
+          token: ${{ env.APK_REPO_TOKEN }}
+          tag_name: apk-latest
+          name: Velvet Cake AI ${{ env.APP_VERSION }}
+          body: "Velvet Cake AI ${{ env.APP_VERSION }} for Android. Install: download velvet-cake-ai.apk and open it. 18+ only."
           files: velvet-cake-ai.apk
           make_latest: true

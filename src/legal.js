@@ -1,10 +1,10 @@
-// Legal texts in English and Turkish. They describe how the site actually works
+// Legal texts in English and Turkish. They describe how the app actually works
 // (guest accounts, storage keys, processors). Update them when the product changes.
 export const BRAND = 'Velvet Cake AI';
 export const OPERATOR = 'LenstedReal';
 export const SITE_URL = 'https://velvetcakeai.vercel.app';
 export const CONTACT_EMAIL = 'contact_velvetai@protonmail.com';
-export const UPDATED = { en: '11 November 2026', tr: '11 Kasım 2026' };
+export const UPDATED = { en: '12 November 2026', tr: '12 Kasım 2026' };
 
 const en = {
   privacy: {
@@ -24,19 +24,19 @@ const en = {
       },
       {
         h: 'How we use data',
-        body: 'To run your account, keep you signed in, show your characters and chat history, generate the replies, images and voice you ask for, prevent abuse and keep the service reliable. We do not sell your personal data, we do not show ads and we do not use your chats for advertising.',
+        body: 'To run your account, keep you signed in, show your characters and chat history, generate the replies, images and voice you ask for, prevent abuse and keep the service reliable. We do not sell your personal data and we do not use your chats for advertising. The app shows banner ads to cover its costs; see “Advertising” below.',
       },
       {
         h: 'AI processing (important)',
-        body: 'Chats are not end-to-end encrypted. To produce a reply, your message, the recent conversation and the character description are sent from our server to our AI provider (OpenRouter and the model provider behind it). Image requests: the text prompt is sent to an AI image service (Pollinations.ai) and the finished picture is loaded by your browser directly from that service, so it also sees your IP address. Voice: the text of the message you want to hear is sent to Microsoft’s online text-to-speech service. Do not put passwords, ID numbers, financial details or other people’s private information into chats or prompts.',
+        body: 'Chats are not end-to-end encrypted. To produce a reply, your message, the recent conversation and the character description are sent from our server to our AI provider (OpenRouter and the model provider behind it). Image requests: the text prompt is sent to an AI image service (Pollinations.ai) and the finished picture is loaded by your phone directly from that service, so it also sees your IP address. Voice: the text of the message you want to hear is sent to Microsoft’s online text-to-speech service. Do not put passwords, ID numbers, financial details or other people’s private information into chats or prompts.',
       },
       {
-        h: 'Storage on your device (no advertising cookies)',
-        body: 'We store a few values on your device instead of cookies: velvet_device (your anonymous device ID), velvet_token (keeps your guest session, valid for up to 30 days), velvet_age_ok (remembers you passed the 18+ gate) and velvet_lang (your language). Clearing site or app data removes them and your old guest chats can no longer be opened from that device. We run no third-party advertising or analytics trackers.',
+        h: 'Storage on your device',
+        body: 'We store a few values on your device instead of cookies: velvet_device (your anonymous device ID), velvet_token (keeps your guest session, valid for up to 30 days), velvet_age_ok (remembers you passed the 18+ gate) and velvet_lang (your language). Clearing the app’s data removes them and your old guest chats can no longer be opened from that device. We run no analytics trackers. The ad banner is a separate web frame that may keep its own cookies; see “Advertising”.',
       },
       {
         h: 'Who processes your data',
-        body: 'App server: Render. Database: MongoDB Atlas (guest accounts, characters, conversations, media links). Web version hosting: Vercel. Chat replies: OpenRouter and the underlying model provider. Images: Pollinations.ai; character portraits and default avatars are loaded from third-party image hosts, which receive your IP address like any website you visit. Voice: Microsoft online text-to-speech. Advertising: if ads are shown, they load inside an isolated web frame from an advertising network, which receives your IP address and basic device information; we do not give it your chats or account data. Each provider receives only what is needed for the feature you use. We may disclose data when the law requires it or to prevent serious harm or illegal abuse, including child sexual abuse material.',
+        body: 'App server: Render. Database: MongoDB Atlas (guest accounts, characters, conversations, media links). Download and policy page hosting: Vercel. Chat replies: OpenRouter and the underlying model provider. Images: Pollinations.ai; character portraits and default avatars are loaded from third-party image hosts, which receive your IP address like any website you visit. Voice: Microsoft online text-to-speech; the audio is kept on our server for a few minutes so your phone can play it, then discarded. Advertising: banner ads are served by ExoClick (EXOCLICK SL, Spain) inside an isolated web frame. When a banner loads, ExoClick receives your IP address, device and browser information and may set its own cookies in that frame to measure and limit ads; we do not give it your chats, characters or account data. Ads are labelled, and tapping one opens your browser. Each provider receives only what is needed for the feature you use. We may disclose data when the law requires it or to prevent serious harm or illegal abuse, including child sexual abuse material.',
       },
       {
         h: 'Retention',
@@ -48,7 +48,7 @@ const en = {
       },
       {
         h: 'Security',
-        body: `Sessions use signed access tokens and the site is served over HTTPS. Your guest account is protected by your device ID, so do not share it. No system is completely secure; if you suspect unauthorised access, write to ${CONTACT_EMAIL}.`,
+        body: `Sessions use signed access tokens and the app talks to our server over HTTPS. Your guest account is protected by your device ID, so do not share it. No system is completely secure; if you suspect unauthorised access, write to ${CONTACT_EMAIL}.`,
       },
       {
         h: 'International transfers',
@@ -126,11 +126,11 @@ const en = {
     sections: [
       {
         h: 'Adults only',
-        body: `${BRAND} is an adult (18+) product. You must be eighteen (18) years of age or older — or the age of majority where you live, if that is higher — to enter or use the site.`,
+        body: `${BRAND} is an adult (18+) product. You must be eighteen (18) years of age or older — or the age of majority where you live, if that is higher — to enter or use the app.`,
       },
       {
         h: 'What you confirm',
-        body: 'When you tap “I am 18 or older” you confirm that you are an adult, that you want to see adult roleplay content, and that you will not let minors use the service on your device. We store that confirmation in your browser (velvet_age_ok) so we do not ask on every visit.',
+        body: 'When you tap “I am 18 or older” you confirm that you are an adult, that you want to see adult roleplay content, and that you will not let minors use the service on your device. We store that confirmation on your device (velvet_age_ok) so we do not ask on every visit.',
       },
       {
         h: 'Characters are 18+',
@@ -142,7 +142,7 @@ const en = {
       },
       {
         h: 'If you are under 18',
-        body: `Leave the site and do not create an account. If a parent or guardian believes a minor has used ${BRAND}, contact ${CONTACT_EMAIL} and we will delete the account.`,
+        body: `Close the app and do not use it. If a parent or guardian believes a minor has used ${BRAND}, contact ${CONTACT_EMAIL} and we will delete the account.`,
       },
       {
         h: 'Related documents',
@@ -170,19 +170,19 @@ const tr = {
       },
       {
         h: 'Verileri nasıl kullanıyoruz',
-        body: 'Hesabını çalıştırmak, oturumunu açık tutmak, karakterlerini ve sohbet geçmişini göstermek, istediğin yanıtları, görselleri ve sesleri üretmek, kötüye kullanımı önlemek ve hizmeti güvenilir tutmak için. Kişisel verilerini satmayız, reklam göstermeyiz ve sohbetlerini reklam amacıyla kullanmayız.',
+        body: 'Hesabını çalıştırmak, oturumunu açık tutmak, karakterlerini ve sohbet geçmişini göstermek, istediğin yanıtları, görselleri ve sesleri üretmek, kötüye kullanımı önlemek ve hizmeti güvenilir tutmak için. Kişisel verilerini satmayız ve sohbetlerini reklam amacıyla kullanmayız. Uygulama, masraflarını karşılamak için banner reklam gösterir; aşağıdaki “Reklam” açıklamasına bak.',
       },
       {
         h: 'Yapay zekâ işleme (önemli)',
-        body: 'Sohbetler uçtan uca şifreli değildir. Yanıt üretmek için mesajın, son konuşmalar ve karakter açıklaması sunucumuzdan yapay zekâ sağlayıcımıza (OpenRouter ve arkasındaki model sağlayıcısı) gönderilir. Görsel istekleri: yazdığın istek metni bir yapay zekâ görsel servisine (Pollinations.ai) gönderilir ve hazır görsel tarayıcın tarafından doğrudan bu servisten yüklenir; dolayısıyla servis IP adresini de görür. Ses: dinlemek istediğin mesajın metni Microsoft’un çevrimiçi metin okuma servisine gönderilir. Sohbetlere veya istek metinlerine şifre, kimlik numarası, finansal bilgi ya da başkalarına ait özel bilgiler yazma.',
+        body: 'Sohbetler uçtan uca şifreli değildir. Yanıt üretmek için mesajın, son konuşmalar ve karakter açıklaması sunucumuzdan yapay zekâ sağlayıcımıza (OpenRouter ve arkasındaki model sağlayıcısı) gönderilir. Görsel istekleri: yazdığın istek metni bir yapay zekâ görsel servisine (Pollinations.ai) gönderilir ve hazır görsel telefonun tarafından doğrudan bu servisten yüklenir; dolayısıyla servis IP adresini de görür. Ses: dinlemek istediğin mesajın metni Microsoft’un çevrimiçi metin okuma servisine gönderilir. Sohbetlere veya istek metinlerine şifre, kimlik numarası, finansal bilgi ya da başkalarına ait özel bilgiler yazma.',
       },
       {
-        h: 'Cihazındaki depolama (reklam çerezi yok)',
-        body: 'Çerez yerine cihazında birkaç değer saklarız: velvet_device (anonim cihaz kimliğin), velvet_token (misafir oturumunu tutar, en fazla 30 gün geçerlidir), velvet_age_ok (18+ onayını hatırlar) ve velvet_lang (dil tercihin). Site veya uygulama verilerini temizlemek bunları siler ve eski misafir sohbetlerin o cihazdan açılamaz. Üçüncü taraf reklam veya analiz izleyicisi çalıştırmayız.',
+        h: 'Cihazındaki depolama',
+        body: 'Çerez yerine cihazında birkaç değer saklarız: velvet_device (anonim cihaz kimliğin), velvet_token (misafir oturumunu tutar, en fazla 30 gün geçerlidir), velvet_age_ok (18+ onayını hatırlar) ve velvet_lang (dil tercihin). Uygulama verilerini temizlemek bunları siler ve eski misafir sohbetlerin o cihazdan açılamaz. Analiz izleyicisi çalıştırmayız. Reklam bannerı ayrı bir web çerçevesidir ve kendi çerezlerini tutabilir; “Reklam” açıklamasına bak.',
       },
       {
         h: 'Verilerini kimler işler',
-        body: 'Uygulama sunucusu: Render. Veritabanı: MongoDB Atlas (misafir hesaplar, karakterler, sohbetler, medya bağlantıları). Web sürümünün barındırması: Vercel. Sohbet yanıtları: OpenRouter ve arkasındaki model sağlayıcısı. Görseller: Pollinations.ai; karakter portreleri ve varsayılan avatarlar üçüncü taraf görsel sunucularından yüklenir ve bu sunucular, ziyaret ettiğin her site gibi IP adresini görür. Ses: Microsoft çevrimiçi metin okuma. Reklam: reklam gösterilirse, reklamlar bir reklam ağından yalıtılmış bir web çerçevesi içinde yüklenir ve bu ağ IP adresini ve temel cihaz bilgilerini alır; sohbetlerini veya hesap verilerini ona vermeyiz. Her sağlayıcı yalnızca kullandığın özellik için gerekli olan veriyi alır. Yasa gerektirdiğinde ya da çocukların cinsel istismarı içerikleri dâhil ciddi zararı veya yasa dışı kötüye kullanımı önlemek için veri paylaşabiliriz.',
+        body: 'Uygulama sunucusu: Render. Veritabanı: MongoDB Atlas (misafir hesaplar, karakterler, sohbetler, medya bağlantıları). İndirme ve politika sayfasının barındırması: Vercel. Sohbet yanıtları: OpenRouter ve arkasındaki model sağlayıcısı. Görseller: Pollinations.ai; karakter portreleri ve varsayılan avatarlar üçüncü taraf görsel sunucularından yüklenir ve bu sunucular, ziyaret ettiğin her site gibi IP adresini görür. Ses: Microsoft çevrimiçi metin okuma; ses dosyası telefonunun çalabilmesi için sunucumuzda birkaç dakika tutulur, sonra silinir. Reklam: banner reklamlar ExoClick (EXOCLICK SL, İspanya) tarafından yalıtılmış bir web çerçevesi içinde sunulur. Bir banner yüklendiğinde ExoClick IP adresini, cihaz ve tarayıcı bilgilerini alır ve reklamları ölçmek ve sınırlamak için o çerçevede kendi çerezlerini kullanabilir; sohbetlerini, karakterlerini veya hesap verilerini ona vermeyiz. Reklamlar etiketlidir ve bir reklama dokunmak tarayıcını açar. Her sağlayıcı yalnızca kullandığın özellik için gerekli olan veriyi alır. Yasa gerektirdiğinde ya da çocukların cinsel istismarı içerikleri dâhil ciddi zararı veya yasa dışı kötüye kullanımı önlemek için veri paylaşabiliriz.',
       },
       {
         h: 'Saklama süresi',
@@ -194,7 +194,7 @@ const tr = {
       },
       {
         h: 'Güvenlik',
-        body: `Oturumlar imzalı erişim anahtarlarıyla yönetilir ve site HTTPS üzerinden sunulur. Misafir hesabın cihaz kimliğinle korunur; bu kimliği kimseyle paylaşma. Hiçbir sistem tamamen güvenli değildir; yetkisiz erişimden şüphelenirsen ${CONTACT_EMAIL} adresine yaz.`,
+        body: `Oturumlar imzalı erişim anahtarlarıyla yönetilir ve uygulama sunucumuzla HTTPS üzerinden konuşur. Misafir hesabın cihaz kimliğinle korunur; bu kimliği kimseyle paylaşma. Hiçbir sistem tamamen güvenli değildir; yetkisiz erişimden şüphelenirsen ${CONTACT_EMAIL} adresine yaz.`,
       },
       {
         h: 'Yurt dışına aktarım',
@@ -272,11 +272,11 @@ const tr = {
     sections: [
       {
         h: 'Yalnızca yetişkinler',
-        body: `${BRAND} yetişkinlere yönelik (18+) bir üründür. Siteye girmek veya siteyi kullanmak için on sekiz (18) yaşında veya daha büyük — yaşadığın yerde reşit olma yaşı daha yüksekse o yaşta — olmalısın.`,
+        body: `${BRAND} yetişkinlere yönelik (18+) bir üründür. Uygulamaya girmek veya uygulamayı kullanmak için on sekiz (18) yaşında veya daha büyük — yaşadığın yerde reşit olma yaşı daha yüksekse o yaşta — olmalısın.`,
       },
       {
         h: 'Neyi onaylıyorsun',
-        body: '“18 yaşında veya daha büyüğüm” düğmesine dokunduğunda yetişkin olduğunu, yetişkinlere yönelik rol yapma içeriği görmek istediğini ve cihazında reşit olmayanların hizmeti kullanmasına izin vermeyeceğini onaylarsın. Bu onayı tarayıcında (velvet_age_ok) saklarız; böylece her ziyarette yeniden sormayız.',
+        body: '“18 yaşında veya daha büyüğüm” düğmesine dokunduğunda yetişkin olduğunu, yetişkinlere yönelik rol yapma içeriği görmek istediğini ve cihazında reşit olmayanların hizmeti kullanmasına izin vermeyeceğini onaylarsın. Bu onayı cihazında (velvet_age_ok) saklarız; böylece her ziyarette yeniden sormayız.',
       },
       {
         h: 'Karakterler 18+',
@@ -288,7 +288,7 @@ const tr = {
       },
       {
         h: '18 yaşından küçüksen',
-        body: `Siteden ayrıl ve hesap oluşturma. Bir ebeveyn veya vasi, reşit olmayan birinin ${BRAND} kullandığını düşünüyorsa ${CONTACT_EMAIL} adresine yazsın; hesabı sileriz.`,
+        body: `Uygulamayı kapat ve kullanma. Bir ebeveyn veya vasi, reşit olmayan birinin ${BRAND} kullandığını düşünüyorsa ${CONTACT_EMAIL} adresine yazsın; hesabı sileriz.`,
       },
       {
         h: 'İlgili belgeler',

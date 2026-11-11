@@ -1,10 +1,10 @@
 #!/usr/bin/env sh
-# One-time setup: installs the package versions that match Expo SDK 58.
+# Installs the package versions that match Expo SDK 58.
 set -e
 npm install
 npx expo install expo-router react react-dom react-native react-native-web \
   react-native-safe-area-context react-native-screens expo-linking expo-constants \
-  expo-status-bar expo-linear-gradient @expo/vector-icons \
-  @react-native-async-storage/async-storage react-native-webview
-node scripts/check-react.mjs
-echo "Setup done. Test the web build with: npm run build:web"
+  expo-status-bar expo-splash-screen expo-linear-gradient expo-font expo-audio \
+  @expo/vector-icons @react-native-async-storage/async-storage react-native-webview \
+  @expo-google-fonts/great-vibes
+echo "Setup done. Check that the app bundles with: npm run check"

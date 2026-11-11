@@ -281,12 +281,8 @@ PORTRAITS = {
     "Aylin": ["aylin"], "Nadia": ["nadia"], "Jasmine": ["jasmine"], "Hana": ["hana"], "Lucía": ["lucia"],
     "Akari": ["akari"], "Mirai": ["mirai"], "Marco": ["marco", "marco2"], "Deniz": ["deniz"], "Adrian": ["adrian2", "adrian"],
 }
-# Starting popularity so the cast does not look empty on day one: (level, chats, photos)
-POPULARITY = {
-    "Valentina": (8, 4210, 96), "Elena": (7, 3120, 71), "Selin": (9, 5870, 124), "Mia": (6, 2480, 65), "Chloé": (5, 1930, 58),
-    "Aylin": (8, 4660, 83), "Nadia": (6, 2710, 77), "Jasmine": (7, 3390, 90), "Hana": (5, 2050, 61), "Lucía": (6, 2240, 54),
-    "Akari": (4, 1480, 39), "Mirai": (4, 1320, 35), "Marco": (5, 1760, 28), "Deniz": (6, 2190, 33), "Adrian": (7, 2930, 31),
-}
+# Counters (chats, photos, voice) start at zero and only count real use.
+COUNTERS_VERSION = 2
 
 
 def build_official(c: dict) -> dict:
@@ -311,8 +307,8 @@ async def seed_characters(db):
         doc = build_official(c)
         old = existing.get(c["name"])
         if old is None:
-            lvl, chats, photos = POPULARITY.get(c["name"], (1, 0, 0))
-            doc.update(level=lvl, xp=lvl * 500, message_count=chats, photo_count=photos, video_count=0, voice_count=0,
+            doc.update(level=1, xp=0, message_count=0, photo_count=0, video_count=0, voice_count=0,
+                       counters_v=COUNTERS_VERSION,
                        is_new=c["name"] in ("Selin", "Aylin", "Deniz", "Mirai"),
                        created_at=datetime.now(timezone.utc).isoformat())
             if await coll.insert_one(doc, ignore_duplicate=True):
@@ -320,9 +316,10 @@ async def seed_characters(db):
             continue
         # refresh descriptive fields, keep counters
         diff = {k: v for k, v in doc.items() if old.get(k) != v}
-        if not old.get("message_count") and c["name"] in POPULARITY:
-            lvl, chats, photos = POPULARITY[c["name"]]
-            diff.update(level=lvl, xp=lvl * 500, message_count=chats, photo_count=photos)
+        if old.get("counters_v") != COUNTERS_VERSION:
+            # earlier versions shipped with made-up starting numbers: reset them once
+            diff.update(level=1, xp=0, message_count=0, photo_count=0, video_count=0, voice_count=0,
+                        counters_v=COUNTERS_VERSION)
         if old.get("retired") is not None:
             diff["retired"] = None
         if diff:

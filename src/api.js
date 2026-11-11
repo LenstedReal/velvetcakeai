@@ -1,7 +1,7 @@
-// Talks to the Velvet server directly (see src/config.js), never through the website.
+// Talks to the Velvet Cake AI server directly (see src/config.js).
 import { SERVER_URL } from './config';
 
-const BASE = (process.env.EXPO_PUBLIC_API_URL || SERVER_URL).replace(/\/$/, '');
+export const BASE = (process.env.EXPO_PUBLIC_API_URL || SERVER_URL).replace(/\/$/, '');
 
 let token = null;
 let onUnauthorized = null;
