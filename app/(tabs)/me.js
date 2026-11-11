@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Image, Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -28,7 +28,10 @@ export default function Me() {
 
   return (
     <ScrollView style={styles.fill} contentContainerStyle={{ paddingTop: insets.top + 16, paddingHorizontal: 20, paddingBottom: 40 }}>
-      <Title>{t('me_title')}</Title>
+      <View style={styles.logoCard}>
+        <Image source={require('../../assets/wordmark.jpg')} style={styles.wordmark} resizeMode="contain" />
+      </View>
+      <Title style={{ marginTop: 18 }}>{t('me_title')}</Title>
       <Text style={styles.sub}>{t('version')}</Text>
 
       {(() => {
@@ -102,6 +105,8 @@ export default function Me() {
 
 const styles = StyleSheet.create({
   fill: { flex: 1, backgroundColor: C.bg },
+  logoCard: { backgroundColor: '#000', borderRadius: R.lg, paddingVertical: 14, paddingHorizontal: 18, alignItems: 'center' },
+  wordmark: { width: '100%', aspectRatio: 1391 / 367 },
   sub: { color: C.faint, fontSize: 13, marginTop: 4, fontFamily: F.body },
   card: { backgroundColor: C.surface, borderRadius: R.lg, padding: 18, marginTop: 16, borderWidth: 1, borderColor: C.line },
   between: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },

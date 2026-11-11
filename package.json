@@ -7,7 +7,7 @@
     "start": "expo start",
     "web": "expo start --web",
     "android": "expo start --android",
-    "build:web": "expo export -p web",
+    "build:web": "node scripts/check-react.mjs && expo export -p web && node scripts/fix-assets.mjs",
     "api": "python3 -m uvicorn server:app --app-dir backend --port 8000"
   },
   "dependencies": {
@@ -24,6 +24,7 @@
     "react-native": "0.88.1",
     "react-native-safe-area-context": "~5.11.1",
     "react-native-screens": "~4.30.1",
-    "react-native-web": "^0.21.4"
+    "react-native-web": "^0.21.4",
+    "react-native-webview": "14.0.1"
   }
 }

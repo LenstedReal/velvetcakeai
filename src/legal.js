@@ -3,7 +3,7 @@
 export const BRAND = 'Velvet Cake AI';
 export const OPERATOR = 'LenstedReal';
 export const SITE_URL = 'https://velvetcakeai.vercel.app';
-export const CONTACT_EMAIL = 'contact@velvetai.com';
+export const CONTACT_EMAIL = 'contact_velvetai@protonmail.com';
 export const UPDATED = { en: '11 November 2026', tr: '11 Kasım 2026' };
 
 const en = {
@@ -36,7 +36,7 @@ const en = {
       },
       {
         h: 'Who processes your data',
-        body: 'Hosting and serverless functions: Vercel. Database: PostgreSQL hosted by Neon (accounts, characters, conversations, media links). Chat replies: OpenRouter and the underlying model provider. Images: Pollinations.ai; character portraits and default avatars are loaded from third-party image hosts, which receive your IP address like any website you visit. Voice: Microsoft online text-to-speech. Each provider receives only what is needed for the feature you use. We may disclose data when the law requires it or to prevent serious harm or illegal abuse, including child sexual abuse material.',
+        body: 'App server: Render. Database: MongoDB Atlas (guest accounts, characters, conversations, media links). Web version hosting: Vercel. Chat replies: OpenRouter and the underlying model provider. Images: Pollinations.ai; character portraits and default avatars are loaded from third-party image hosts, which receive your IP address like any website you visit. Voice: Microsoft online text-to-speech. Advertising: if ads are shown, they load inside an isolated web frame from an advertising network, which receives your IP address and basic device information; we do not give it your chats or account data. Each provider receives only what is needed for the feature you use. We may disclose data when the law requires it or to prevent serious harm or illegal abuse, including child sexual abuse material.',
       },
       {
         h: 'Retention',
@@ -138,7 +138,7 @@ const en = {
       },
       {
         h: 'Zero tolerance for child sexual abuse material',
-        body: 'Any attempt to create, request or distribute sexual content involving minors — real or fictional — is prohibited. We delete it, ban the account and report it to the relevant authorities and providers where required.',
+        body: 'Any attempt to create, request or distribute sexual content involving minors — real or fictional — is prohibited. Requests for pictures or characters that mention minors or real people are blocked automatically, and every AI reply has a Report link. We delete such content, ban the account and report it to the relevant authorities and providers where required.',
       },
       {
         h: 'If you are under 18',
@@ -182,7 +182,7 @@ const tr = {
       },
       {
         h: 'Verilerini kimler işler',
-        body: 'Barındırma ve sunucu işlevleri: Vercel. Veritabanı: Neon üzerinde barındırılan PostgreSQL (hesaplar, karakterler, sohbetler, medya bağlantıları). Sohbet yanıtları: OpenRouter ve arkasındaki model sağlayıcısı. Görseller: Pollinations.ai; karakter portreleri ve varsayılan avatarlar üçüncü taraf görsel sunucularından yüklenir ve bu sunucular, ziyaret ettiğin her site gibi IP adresini görür. Ses: Microsoft çevrimiçi metin okuma. Her sağlayıcı yalnızca kullandığın özellik için gerekli olan veriyi alır. Yasa gerektirdiğinde ya da çocukların cinsel istismarı içerikleri dâhil ciddi zararı veya yasa dışı kötüye kullanımı önlemek için veri paylaşabiliriz.',
+        body: 'Uygulama sunucusu: Render. Veritabanı: MongoDB Atlas (misafir hesaplar, karakterler, sohbetler, medya bağlantıları). Web sürümünün barındırması: Vercel. Sohbet yanıtları: OpenRouter ve arkasındaki model sağlayıcısı. Görseller: Pollinations.ai; karakter portreleri ve varsayılan avatarlar üçüncü taraf görsel sunucularından yüklenir ve bu sunucular, ziyaret ettiğin her site gibi IP adresini görür. Ses: Microsoft çevrimiçi metin okuma. Reklam: reklam gösterilirse, reklamlar bir reklam ağından yalıtılmış bir web çerçevesi içinde yüklenir ve bu ağ IP adresini ve temel cihaz bilgilerini alır; sohbetlerini veya hesap verilerini ona vermeyiz. Her sağlayıcı yalnızca kullandığın özellik için gerekli olan veriyi alır. Yasa gerektirdiğinde ya da çocukların cinsel istismarı içerikleri dâhil ciddi zararı veya yasa dışı kötüye kullanımı önlemek için veri paylaşabiliriz.',
       },
       {
         h: 'Saklama süresi',
@@ -284,7 +284,7 @@ const tr = {
       },
       {
         h: 'Çocukların cinsel istismarı içeriklerine sıfır tolerans',
-        body: 'Gerçek ya da kurgusal, reşit olmayanları içeren cinsel içerik oluşturmaya, istemeye veya dağıtmaya yönelik her girişim yasaktır. Bu içeriği sileriz, hesabı yasaklarız ve gerektiğinde ilgili makamlara ve sağlayıcılara bildiririz.',
+        body: 'Gerçek ya da kurgusal, reşit olmayanları içeren cinsel içerik oluşturmaya, istemeye veya dağıtmaya yönelik her girişim yasaktır. Reşit olmayanlardan veya gerçek kişilerden söz eden görsel ve karakter istekleri otomatik olarak engellenir ve her yapay zekâ yanıtında bir Bildir bağlantısı bulunur. Bu tür içeriği sileriz, hesabı yasaklarız ve gerektiğinde ilgili makamlara ve sağlayıcılara bildiririz.',
       },
       {
         h: '18 yaşından küçüksen',

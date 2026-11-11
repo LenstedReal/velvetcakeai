@@ -61,7 +61,13 @@ export function SessionProvider({ children }) {
         setToken(savedToken);
         user = await api('/auth/me').catch(() => null);
       }
-      if (!user) user = await signIn();
+      // a sleeping server can take up to a minute to answer the first request
+      for (let attempt = 0; !user && attempt < 4; attempt += 1) {
+        try { user = await signIn(); } catch (e) {
+          if (attempt === 3) throw e;
+          await new Promise((r) => setTimeout(r, 4000));
+        }
+      }
       setState((s) => ({ ...s, ready: true, user, error: null }));
     } catch (e) {
       setState((s) => ({ ...s, ready: true, error: e }));

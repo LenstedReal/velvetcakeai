@@ -11,7 +11,7 @@ from jose import jwt, JWTError
 from fastapi import Depends, HTTPException, status
 from fastapi.security import OAuth2PasswordBearer
 
-# JWT is always read from the environment at use-time so a Vercel JWT_SECRET
+# JWT is always read from the environment at use-time so a changed JWT_SECRET
 # change applies on the next request (no hardcoded production key in source).
 _EPHEMERAL_JWT = secrets.token_hex(32)
 
@@ -25,7 +25,7 @@ def _jwt_secret() -> str:
         return secret
     # No JWT_SECRET: derive a stable key from the (secret) database URL so tokens
     # stay valid across serverless instances instead of dying with each one.
-    dsn = os.environ.get("DATABASE_URL")
+    dsn = os.environ.get("MONGODB_URI") or os.environ.get("MONGO_URL") or os.environ.get("DATABASE_URL")
     if dsn:
         return hashlib.sha256(("velvet-cake-ai|jwt|" + dsn).encode("utf-8")).hexdigest()
     return _EPHEMERAL_JWT

@@ -134,6 +134,12 @@ const trValues = {
 
 
 Object.assign(en, {
+  blocked: 'That request is not allowed. Characters are always adults and never real people.', report: 'Report', reported: 'Reported — thank you.',
+  waking: 'Waking the server up… the first launch can take up to a minute.',
+  free: '100% FREE', hero_badge: 'All features unlocked', hero_title: 'Your Perfect', hero_title2: 'AI Companion', hero_cta: 'Start chatting free',
+  cast_title: 'Velvet Cake AI Characters', cast_sub: 'Each one is unique, responsive and ready to talk.', badge_new: 'NEW', badge_live: 'LIVE', lv: 'Lv.{n}', chat_now: 'Chat now',
+  banner_title: 'Create your perfect AI companion', banner_sub: 'Choose the look, the personality and the story.', banner_cta: 'Create your AI — FREE',
+  stat_chats: 'Chats', stat_photos: 'Photos', stat_level: 'Level', filter_new: 'New',
   tab_live: 'Live',
   explore: 'Explore', stories: 'Stories', watch_story: 'Message', story_now: 'now',
   tile_live: 'Live Action', tile_live_sub: 'Interactive scenes',
@@ -162,6 +168,12 @@ Object.assign(en, {
   my_gallery: 'My gallery',
 });
 Object.assign(tr, {
+  blocked: 'Bu isteğe izin verilmiyor. Karakterler her zaman yetişkindir ve asla gerçek kişiler değildir.', report: 'Bildir', reported: 'Bildirildi — teşekkürler.',
+  waking: 'Sunucu uyanıyor… ilk açılış bir dakika kadar sürebilir.',
+  free: '%100 ÜCRETSİZ', hero_badge: 'Tüm özellikler açık', hero_title: 'Sana Özel', hero_title2: 'Yapay Zekâ Partneri', hero_cta: 'Ücretsiz sohbete başla',
+  cast_title: 'Velvet Cake AI Karakterleri', cast_sub: 'Her biri kendine özgü, duyarlı ve konuşmaya hazır.', badge_new: 'YENİ', badge_live: 'CANLI', lv: 'Sv.{n}', chat_now: 'Sohbet et',
+  banner_title: 'Hayalindeki yapay zekâ partnerini yarat', banner_sub: 'Görünümünü, kişiliğini ve hikâyesini sen seç.', banner_cta: 'Yapay zekânı oluştur — ÜCRETSİZ',
+  stat_chats: 'Sohbet', stat_photos: 'Fotoğraf', stat_level: 'Seviye', filter_new: 'Yeni',
   tab_live: 'Canlı',
   explore: 'Keşfet', stories: 'Hikâyeler', watch_story: 'Mesaj at', story_now: 'şimdi',
   tile_live: 'Canlı Aksiyon', tile_live_sub: 'Etkileşimli sahneler',

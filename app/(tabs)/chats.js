@@ -8,6 +8,7 @@ import { getLang, t } from '../../src/i18n';
 import { C, F } from '../../src/theme';
 import Photo from '../../src/components/Photo';
 import { Button, Dot, Title } from '../../src/components/UI';
+import AdSlot from '../../src/components/AdSlot';
 
 const when = (iso) => {
   const d = new Date(iso);
@@ -31,6 +32,7 @@ export default function Chats() {
     <ScrollView style={styles.fill} contentContainerStyle={{ paddingTop: insets.top + 16, paddingBottom: 30 }}
       refreshControl={<RefreshControl tintColor={C.accent} refreshing={refreshing} onRefresh={async () => { setRefreshing(true); await load(); setRefreshing(false); }} />}>
       <Title style={styles.title}>{t('chats_title')}</Title>
+      <AdSlot style={{ marginBottom: 12 }} />
       {list && list.length === 0 && (
         <View style={styles.empty}>
           <Ionicons name="chatbubbles-outline" size={46} color={C.faint} />

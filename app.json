@@ -2,42 +2,36 @@
   "expo": {
     "name": "Velvet Cake AI",
     "slug": "velvet-cake-ai",
-    "scheme": "velvet",
+    "scheme": "velvetai",
     "version": "1.0.0",
     "orientation": "portrait",
     "userInterfaceStyle": "dark",
-    "backgroundColor": "#0B090D",
+    "backgroundColor": "#0A0A0C",
     "icon": "./assets/icon.png",
-    "splash": {
-      "image": "./assets/splash.png",
-      "resizeMode": "contain",
-      "backgroundColor": "#0B090D"
-    },
     "ios": {
       "supportsTablet": false,
-      "bundleIdentifier": "com.lenstedreal.velvetcakeai"
+      "bundleIdentifier": "com.lenstedreal.velvetai"
     },
     "android": {
-      "package": "com.lenstedreal.velvetcakeai",
+      "package": "com.lenstedreal.velvetai",
+      "versionCode": 1,
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
-        "backgroundColor": "#14080E"
-      }
+        "backgroundColor": "#140004"
+      },
+      "permissions": []
     },
     "web": {
       "bundler": "metro",
       "output": "single",
       "favicon": "./assets/favicon.png",
       "name": "Velvet Cake AI",
-      "themeColor": "#0B090D",
-      "backgroundColor": "#0B090D"
+      "themeColor": "#0A0A0C",
+      "backgroundColor": "#0A0A0C"
     },
     "plugins": [
       "expo-router",
       "expo-status-bar"
-    ],
-    "experiments": {
-      "typedRoutes": false
-    }
+    ]
   }
 }

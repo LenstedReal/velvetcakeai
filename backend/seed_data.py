@@ -274,8 +274,24 @@ def official_id(name: str) -> str:
     return str(uuid.uuid5(uuid.NAMESPACE_URL, f"velvet-cake-ai/official/{name}"))
 
 
+# Portraits shipped inside the app (assets/cast/<slug>.jpg). The app resolves
+# "/cast/<slug>.jpg" to the bundled picture, so they open instantly and offline.
+PORTRAITS = {
+    "Valentina": ["valentina"], "Elena": ["elena"], "Selin": ["selin"], "Mia": ["mia"], "Chloé": ["chloe"],
+    "Aylin": ["aylin"], "Nadia": ["nadia"], "Jasmine": ["jasmine"], "Hana": ["hana"], "Lucía": ["lucia"],
+    "Akari": ["akari"], "Mirai": ["mirai"], "Marco": ["marco", "marco2"], "Deniz": ["deniz"], "Adrian": ["adrian2", "adrian"],
+}
+# Starting popularity so the cast does not look empty on day one: (level, chats, photos)
+POPULARITY = {
+    "Valentina": (8, 4210, 96), "Elena": (7, 3120, 71), "Selin": (9, 5870, 124), "Mia": (6, 2480, 65), "Chloé": (5, 1930, 58),
+    "Aylin": (8, 4660, 83), "Nadia": (6, 2710, 77), "Jasmine": (7, 3390, 90), "Hana": (5, 2050, 61), "Lucía": (6, 2240, 54),
+    "Akari": (4, 1480, 39), "Mirai": (4, 1320, 35), "Marco": (5, 1760, 28), "Deniz": (6, 2190, 33), "Adrian": (7, 2930, 31),
+}
+
+
 def build_official(c: dict) -> dict:
-    shots = _shots(c["look"], c["scenes"], c["style"], c["seed"])
+    local = [f"/cast/{slug}.jpg" for slug in PORTRAITS.get(c["name"], [])]
+    shots = local or _shots(c["look"], c["scenes"], c["style"], c["seed"])
     doc = {k: v for k, v in c.items() if k not in ("look", "scenes", "seed")}
     doc.update(
         id=official_id(c["name"]), owner_id=None, is_custom=False, is_public=True, status="online",
@@ -295,13 +311,18 @@ async def seed_characters(db):
         doc = build_official(c)
         old = existing.get(c["name"])
         if old is None:
-            doc.update(level=1, xp=0, message_count=0, photo_count=0, video_count=0, voice_count=0,
-                       is_new=True, created_at=datetime.now(timezone.utc).isoformat())
+            lvl, chats, photos = POPULARITY.get(c["name"], (1, 0, 0))
+            doc.update(level=lvl, xp=lvl * 500, message_count=chats, photo_count=photos, video_count=0, voice_count=0,
+                       is_new=c["name"] in ("Selin", "Aylin", "Deniz", "Mirai"),
+                       created_at=datetime.now(timezone.utc).isoformat())
             if await coll.insert_one(doc, ignore_duplicate=True):
                 changed += 1
             continue
         # refresh descriptive fields, keep counters
         diff = {k: v for k, v in doc.items() if old.get(k) != v}
+        if not old.get("message_count") and c["name"] in POPULARITY:
+            lvl, chats, photos = POPULARITY[c["name"]]
+            diff.update(level=lvl, xp=lvl * 500, message_count=chats, photo_count=photos)
         if old.get("retired") is not None:
             diff["retired"] = None
         if diff:

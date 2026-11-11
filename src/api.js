@@ -1,6 +1,7 @@
-// Talks to the FastAPI backend. On the web it is the same site (/api);
-// for the phone app set EXPO_PUBLIC_API_URL to the deployed site address.
-const BASE = (process.env.EXPO_PUBLIC_API_URL || '').replace(/\/$/, '');
+// Talks to the Velvet server directly (see src/config.js), never through the website.
+import { SERVER_URL } from './config';
+
+const BASE = (process.env.EXPO_PUBLIC_API_URL || SERVER_URL).replace(/\/$/, '');
 
 let token = null;
 let onUnauthorized = null;
@@ -14,6 +15,7 @@ export class ApiError extends Error {
     this.detail = detail;
   }
   get isLimit() { return this.status === 429 && this.detail && this.detail.code === 'limit'; }
+  get isBlocked() { return this.status === 400 && this.detail && this.detail.code === 'blocked'; }
 }
 
 export async function api(path, { method = 'GET', body, params, retry = true } = {}) {

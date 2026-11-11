@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Ionicons } from '@expo/vector-icons';
 import { api } from '../../src/api';
 import { t, tv, pick } from '../../src/i18n';
 import { C, F, R } from '../../src/theme';
@@ -34,7 +35,8 @@ export default function CharacterScreen() {
   if (!c) return <View style={styles.fill} />;
 
   const shots = (c.gallery && c.gallery.length ? c.gallery : [c.image]).filter(Boolean);
-  const height = w ? w * 1.3 : 0;
+  const height = w ? w * 1.08 : 0;
+  const compact = (n) => (n >= 1000 ? `${(n / 1000).toFixed(1).replace(/\.0$/, '')}K` : String(n || 0));
 
   return (
     <View style={styles.fill} onLayout={(e) => setW(e.nativeEvent.layout.width)}>
@@ -49,9 +51,11 @@ export default function CharacterScreen() {
             </ScrollView>
           )}
           <Shade from={0.55} strength={1} />
-          <View style={[styles.bars, { top: insets.top + 10 }]}>
-            {shots.map((u, i) => <View key={u} style={[styles.bar, i === page && styles.barOn]} />)}
-          </View>
+          {shots.length > 1 && (
+            <View style={[styles.bars, { top: insets.top + 10 }]}>
+              {shots.map((u, i) => <View key={u} style={[styles.bar, i === page && styles.barOn]} />)}
+            </View>
+          )}
           <IconButton icon="chevron-back" onPress={back} style={[styles.back, { top: insets.top + 22 }]} testID="back" />
           <View style={styles.heroText}>
             <View style={styles.nameRow}>
@@ -66,6 +70,15 @@ export default function CharacterScreen() {
         </View>
 
         <View style={styles.content}>
+          <View style={styles.stats}>
+            {[[t('stat_level'), c.level || 1, 'star'], [t('stat_chats'), compact(c.message_count), 'chatbubble-ellipses'], [t('stat_photos'), compact(c.photo_count), 'camera']].map(([label, value, icon]) => (
+              <View key={label} style={styles.statBox}>
+                <Ionicons name={icon} size={15} color={C.accent} />
+                <Text style={styles.statValue}>{value}</Text>
+                <Text style={styles.statLabel}>{label}</Text>
+              </View>
+            ))}
+          </View>
           {!!pick(c, 'occupation') && <Text style={styles.occupation}>{pick(c, 'occupation')}</Text>}
           {!!pick(c, 'tagline') && <Text style={styles.quote}>“{pick(c, 'tagline')}”</Text>}
 
@@ -111,7 +124,11 @@ const styles = StyleSheet.create({
   age: { color: 'rgba(255,255,255,0.8)', fontSize: 26, fontWeight: '300', fontFamily: F.body },
   statusRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 4 },
   status: { color: 'rgba(255,255,255,0.75)', fontSize: 14, fontFamily: F.body },
-  content: { paddingHorizontal: 20, paddingTop: 8 },
+  content: { paddingHorizontal: 20, paddingTop: 12 },
+  stats: { flexDirection: 'row', gap: 10, marginBottom: 16 },
+  statBox: { flex: 1, alignItems: 'center', paddingVertical: 10, borderRadius: R.md, backgroundColor: C.surface, borderWidth: 1, borderColor: C.line, gap: 2 },
+  statValue: { color: C.text, fontSize: 17, fontWeight: '800', fontFamily: F.body },
+  statLabel: { color: C.faint, fontSize: 11, fontFamily: F.body },
   occupation: { color: C.gold, fontSize: 14, fontWeight: '600', fontFamily: F.body },
   quote: { color: C.text, fontSize: 20, fontFamily: F.display, fontStyle: 'italic', marginTop: 10, lineHeight: 28 },
   h: { marginTop: 26, marginBottom: 10 },
@@ -119,5 +136,5 @@ const styles = StyleSheet.create({
   tags: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   interest: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 14, backgroundColor: C.surface2 },
   interestText: { color: C.sub, fontSize: 13, fontFamily: F.body },
-  cta: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: 16, paddingTop: 12, backgroundColor: 'rgba(11,9,13,0.92)', borderTopWidth: 1, borderTopColor: C.line },
+  cta: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: 16, paddingTop: 12, backgroundColor: 'rgba(10,10,12,0.92)', borderTopWidth: 1, borderTopColor: C.line },
 });

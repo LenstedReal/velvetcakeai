@@ -17,9 +17,12 @@ export default function AgeGate() {
   const parts = t('gate_legal').split(/(\{terms\}|\{privacy\}|\{age\})/);
   return (
     <View style={styles.wrap} testID="age-gate">
+      <Image source={require('../../assets/backdrop.jpg')} style={StyleSheet.absoluteFill} resizeMode="cover" />
+      <Shade from={0.35} strength={0.96} />
       <View style={styles.hero}>
         <Image source={require('../../assets/mark.jpg')} style={styles.mark} resizeMode="contain" />
-        <Shade from={0.55} strength={1} />
+        <Text style={styles.brand}>VELVET CAKE AI</Text>
+        <View style={styles.free}><Text style={styles.freeText}>{t('free')}</Text></View>
       </View>
       <View style={styles.top}><LangSwitch /></View>
       <View style={styles.bottom}>
@@ -42,8 +45,11 @@ export default function AgeGate() {
 
 const styles = StyleSheet.create({
   wrap: { flex: 1, backgroundColor: C.bg, justifyContent: 'flex-end' },
-  hero: { position: 'absolute', top: 0, left: 0, right: 0, aspectRatio: 1 },
-  mark: { width: '100%', height: '100%' },
+  hero: { position: 'absolute', top: '12%', left: 0, right: 0, alignItems: 'center' },
+  mark: { width: 132, height: 132, borderRadius: 30 },
+  brand: { color: '#F9A8D4', fontSize: 22, fontWeight: '800', letterSpacing: 2, marginTop: 16, fontFamily: F.body },
+  free: { marginTop: 8, paddingHorizontal: 10, paddingVertical: 3, borderRadius: 8, backgroundColor: 'rgba(52,211,153,0.16)', borderWidth: 1, borderColor: 'rgba(52,211,153,0.35)' },
+  freeText: { color: C.free, fontSize: 11, fontWeight: '800', letterSpacing: 0.5, fontFamily: F.body },
   top: { position: 'absolute', top: 18, right: 18 },
   bottom: { padding: 26, paddingBottom: 34 },
   badge: { alignSelf: 'flex-start', color: C.gold, borderColor: C.gold, borderWidth: 1, borderRadius: 8, paddingHorizontal: 8, paddingVertical: 2, fontWeight: '800', fontSize: 12, marginBottom: 14, overflow: 'hidden' },
@@ -52,5 +58,5 @@ const styles = StyleSheet.create({
   leave: { alignItems: 'center', paddingVertical: 14 },
   leaveText: { color: C.faint, fontSize: 14, fontFamily: F.body },
   legal: { color: C.faint, fontSize: 12, lineHeight: 18, textAlign: 'center', fontFamily: F.body },
-  link: { color: '#F7A9BE', textDecorationLine: 'underline' },
+  link: { color: '#F9A8D4', textDecorationLine: 'underline' },
 });

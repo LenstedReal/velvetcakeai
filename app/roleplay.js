@@ -7,6 +7,7 @@ import { api } from '../src/api';
 import { pick, t } from '../src/i18n';
 import { C, F, R } from '../src/theme';
 import Photo from '../src/components/Photo';
+import { SCENE_ART } from '../src/cast';
 import { IconButton, Label, Title } from '../src/components/UI';
 
 const ICON = { Heart: 'heart', Briefcase: 'briefcase', Sun: 'sunny', Cloud: 'rainy', Home: 'home', Dumbbell: 'barbell', Book: 'book', Music: 'musical-notes', Bed: 'bed', Phone: 'call', Building: 'business', ChefHat: 'restaurant' };
@@ -34,11 +35,15 @@ export default function Roleplay() {
             <Text style={styles.sub}>{t('roleplay_sub')}</Text>
             <View style={styles.grid}>
               {scenarios.map((s) => (
-                <Pressable key={s.id} testID="scenario" onPress={() => setChosen(s)} style={({ pressed }) => [styles.card, pressed && { backgroundColor: C.surface2 }]}>
-                  <View style={styles.icon}><Ionicons name={ICON[s.icon] || 'heart'} size={20} color={C.accent} /></View>
-                  <Text style={styles.cat}>{pick(s, 'category')}</Text>
-                  <Text style={styles.title}>{pick(s, 'title')}</Text>
-                  <Text style={styles.desc} numberOfLines={2}>{pick(s, 'description')}</Text>
+                <Pressable key={s.id} testID="scenario" onPress={() => setChosen(s)} style={({ pressed }) => [styles.card, pressed && { opacity: 0.85 }]}>
+                  <Photo source={SCENE_ART[s.id]} style={{ width: '100%', aspectRatio: 1.5 }}>
+                    <View style={styles.icon}><Ionicons name={ICON[s.icon] || 'heart'} size={16} color="#fff" /></View>
+                  </Photo>
+                  <View style={{ padding: 12 }}>
+                    <Text style={styles.cat}>{pick(s, 'category')}</Text>
+                    <Text style={styles.title}>{pick(s, 'title')}</Text>
+                    <Text style={styles.desc} numberOfLines={2}>{pick(s, 'description')}</Text>
+                  </View>
                 </Pressable>
               ))}
             </View>
@@ -69,8 +74,8 @@ const styles = StyleSheet.create({
   bar: { paddingHorizontal: 10, paddingBottom: 4 },
   sub: { color: C.sub, fontSize: 15, marginTop: 4, marginBottom: 18, fontFamily: F.body },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
-  card: { width: '48%', flexGrow: 1, padding: 14, borderRadius: R.md, backgroundColor: C.surface, borderWidth: 1, borderColor: C.line },
-  icon: { width: 38, height: 38, borderRadius: 19, backgroundColor: 'rgba(229,70,110,0.12)', alignItems: 'center', justifyContent: 'center', marginBottom: 10 },
+  card: { width: '48%', flexGrow: 1, borderRadius: R.md, backgroundColor: C.surface, borderWidth: 1, borderColor: C.line, overflow: 'hidden' },
+  icon: { position: 'absolute', top: 8, left: 8, width: 30, height: 30, borderRadius: 15, backgroundColor: 'rgba(236,72,153,0.85)', alignItems: 'center', justifyContent: 'center' },
   cat: { color: C.gold, fontSize: 11, fontWeight: '700', fontFamily: F.body },
   title: { color: C.text, fontSize: 16, fontWeight: '700', marginTop: 2, fontFamily: F.body },
   desc: { color: C.sub, fontSize: 13, marginTop: 4, lineHeight: 18, fontFamily: F.body },

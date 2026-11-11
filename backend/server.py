@@ -35,12 +35,13 @@ from image_service import generate_image, build_image_url
 from voice_service import tts_to_base64, pick_voice
 from seed_data import seed_characters
 import limits as quota
+from safety import check_text
 import hmac
 import hashlib
 
-# ─── DB (Postgres JSONB) ─────────────────────────────────────────────
-from pg_database import Database
-db = Database(os.environ.get("DATABASE_URL", ""))
+# ─── DB (MongoDB / PostgreSQL / memory — see database.py) ────────────
+from database import connect_database, storage_secret
+db = connect_database()
 
 # ─── App ─────────────────────────────────────────────────────────────
 app = FastAPI(title="VelvetAI API")
@@ -88,17 +89,18 @@ async def health():
         "database_ok": True,
         "characters": 0,
         "chat_configured": bool(os.environ.get("OPENROUTER_API_KEY")),
-        "jwt_secret": "env" if os.environ.get("JWT_SECRET") else ("derived" if os.environ.get("DATABASE_URL") else "ephemeral"),
+        "jwt_secret": "env" if os.environ.get("JWT_SECRET") else ("derived" if storage_secret() else "ephemeral"),
         "discord_configured": all(os.environ.get(k) for k in ("DISCORD_CLIENT_ID", "DISCORD_CLIENT_SECRET", "DISCORD_REDIRECT_URI")),
     }
     try:
+        await _ensure_started()
         out["characters"] = await db.characters.count_documents({"owner_id": None, "retired": None})
     except Exception as e:
         out["status"] = "degraded"
         out["database_ok"] = False
         out["database_error"] = str(e)[:200]
     if db.mode == "memory":
-        out["warning"] = "DATABASE_URL is not set: accounts and chats are lost between requests on serverless."
+        out["warning"] = "MONGODB_URI is not set: accounts and chats are not saved."
     return out
 
 
@@ -280,7 +282,7 @@ class GuestIn(BaseModel):
 
 
 def _guest_password(device_id: str) -> str:
-    key = (os.environ.get("JWT_SECRET") or os.environ.get("DATABASE_URL") or "velvet-guest").encode()
+    key = (os.environ.get("JWT_SECRET") or storage_secret() or "velvet-guest").encode()
     return hmac.new(key, device_id.encode(), hashlib.sha256).hexdigest()
 
 
@@ -299,6 +301,21 @@ async def guest(payload: GuestIn):
     elif not verify_password(_guest_password(payload.device_id), doc.get("password_hash", "")):
         raise HTTPException(401, "Invalid device")
     return TokenOut(access_token=create_access_token(doc["id"]), user=UserPublic(**(await _doc_to_user(dict(doc)))))
+
+
+class ReportIn(BaseModel):
+    message_id: Optional[str] = Field(default=None, max_length=80)
+    character_id: Optional[str] = Field(default=None, max_length=80)
+    content: str = Field(default="", max_length=2000)
+    reason: str = Field(default="", max_length=300)
+
+
+@api_router.post("/reports")
+async def report(payload: ReportIn, user_id: str = Depends(get_current_user_id)):
+    """Users can flag an AI reply or picture; the operator reviews the list."""
+    doc = {"id": new_id(), "user_id": user_id, **payload.model_dump(), "created_at": utc_now().isoformat(), "status": "open"}
+    await db.reports.insert_one(doc)
+    return {"ok": True}
 
 
 @api_router.get("/limits")
@@ -405,6 +422,7 @@ async def create_character(
     request: Request,
     user_id: str = Depends(get_current_user_id),
 ):
+    check_text(payload.name, payload.backstory, payload.relationship, payload.ethnicity, payload.body_type, payload.hair_style)
     await quota.consume(db, "characters", user_id, request)
     voice_id = pick_voice(payload.voice_style, payload.gender)
     seed = (
@@ -617,6 +635,7 @@ async def live_action_perform(action: str, character_id: str, request: Request, 
     action = (action or "").strip()[:300]
     if not action:
         raise HTTPException(400, "action required")
+    check_text(action)
     char = _clean(await _character_for(character_id, user_id))
     await quota.consume(db, "images", user_id, request)
     # image + reaction in parallel so the request stays well inside the function time limit
@@ -711,6 +730,7 @@ async def chat_stream(
 # ═══ IMAGES ══════════════════════════════════════════════════════════
 @api_router.post("/images/generate")
 async def img_generate(payload: GenerateImageIn, request: Request, user_id: str = Depends(get_current_user_id)):
+    check_text(payload.prompt or "")
     char = None
     if payload.character_id:
         char = _clean(await _character_for(payload.character_id, user_id))
@@ -737,6 +757,7 @@ async def img_in_chat(payload: GenerateImageIn, request: Request, user_id: str =
     """Generate image and attach to conversation as assistant message."""
     if not payload.character_id:
         raise HTTPException(400, "character_id required")
+    check_text(payload.prompt or "")
     char = _clean(await _character_for(payload.character_id, user_id))
     await quota.consume(db, "images", user_id, request)
     res = await generate_image(char, payload.prompt or "selfie just for you", payload.nsfw)
@@ -883,7 +904,7 @@ async def list_stories():
             "id": d["id"],
             "name": d["name"],
             "avatar": d.get("image"),
-            "cover": (d.get("gallery") or [None, None])[1] or d.get("cover_image") or d.get("image"),
+            "cover": (d.get("gallery") or [None])[-1] or d.get("cover_image") or d.get("image"),
             "fallback": d.get("fallback_image"),
             "posted_at": "Just now",
         })
@@ -955,17 +976,22 @@ async def shutdown():
 
 @app.middleware("http")
 async def ensure_started(request, call_next):
-    if not _started and request.method != "OPTIONS":
+    if not _started and request.method != "OPTIONS" and request.url.path not in ("/", "/api/health"):
         try:
             await _ensure_started()
         except Exception as e:
             from fastapi.responses import JSONResponse
             log.exception("database unavailable")
             return JSONResponse(
-                {"detail": "Database is not reachable. Check DATABASE_URL.", "error": str(e)[:200]},
+                {"detail": "Database is not reachable. Check MONGODB_URI.", "error": str(e)[:200]},
                 status_code=503,
             )
     return await call_next(request)
+
+
+@app.get("/")
+async def home():
+    return {"app": "Velvet Cake AI API", "health": "/api/health"}
 
 
 app.include_router(api_router)

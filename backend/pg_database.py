@@ -9,9 +9,7 @@ import json
 import ssl
 from urllib.parse import parse_qsl, urlencode, urlparse, urlunparse
 
-import asyncpg
-
-TABLES = ["users", "characters", "conversations", "messages", "media", "status_checks", "usage"]
+TABLES = ["users", "characters", "conversations", "messages", "media", "status_checks", "usage", "reports"]
 
 
 def _dumps(value) -> str:
@@ -254,6 +252,7 @@ class Database:
                 pass
             self.pool = None
         dsn, ssl_kw = _normalize_dsn(self._dsn)
+        import asyncpg  # only needed when PostgreSQL is used
         pool = await asyncpg.create_pool(
             dsn,
             min_size=0,

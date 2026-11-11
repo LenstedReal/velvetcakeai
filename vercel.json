@@ -3,15 +3,7 @@
   "installCommand": "npm install",
   "buildCommand": "npx expo export -p web && node scripts/fix-assets.mjs",
   "outputDirectory": "dist",
-  "functions": {
-    "api/index.py": {
-      "includeFiles": "backend/**",
-      "excludeFiles": "backend/{tests,__pycache__}/**",
-      "maxDuration": 60
-    }
-  },
   "rewrites": [
-    { "source": "/api/(.*)", "destination": "/api/index" },
     { "source": "/(.*)", "destination": "/index.html" }
   ]
 }

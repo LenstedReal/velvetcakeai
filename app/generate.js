@@ -33,7 +33,7 @@ export default function Generate() {
     try {
       const res = await guarded(() => api('/images/generate', { method: 'POST', body: { character_id: who, prompt: prompt.trim(), nsfw: true } }));
       if (res && res.url) setResults((r) => [res.url, ...r]);
-    } catch { setError(t('gen_error')); } finally { setBusy(false); }
+    } catch (e) { setError(e && e.isBlocked ? t('blocked') : t('gen_error')); } finally { setBusy(false); }
   };
 
   return (

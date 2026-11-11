@@ -1,0 +1,69 @@
+name: Android APK
+
+# Builds an installable APK (package com.lenstedreal.velvetai) and publishes it
+# under Releases → "Latest APK". Runs on every push to main and on demand.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths-ignore:
+      - 'backend/**'
+      - 'render.yaml'
+      - '**.md'
+      - 'vercel.json'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: android-apk
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Install packages
+        run: npm ci
+
+      - name: Check React versions
+        run: node scripts/check-react.mjs
+
+      - name: Generate the Android project
+        run: npx expo prebuild --platform android --clean
+        env:
+          CI: 1
+
+      - name: Build the APK
+        working-directory: android
+        run: ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=arm64-v8a,armeabi-v7a
+
+      - name: Rename
+        run: cp android/app/build/outputs/apk/release/app-release.apk velvet-cake-ai.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: velvet-cake-ai-apk
+          path: velvet-cake-ai.apk
+
+      - name: Publish to Releases
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: apk-latest
+          name: Latest APK
+          body: "Velvet Cake AI — latest Android build (commit ${{ github.sha }})."
+          files: velvet-cake-ai.apk
+          make_latest: true

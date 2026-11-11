@@ -17,7 +17,7 @@ export default function LangSwitch() {
 }
 
 const styles = StyleSheet.create({
-  wrap: { flexDirection: 'row', backgroundColor: 'rgba(11,9,13,0.6)', borderRadius: 16, padding: 3, borderWidth: 1, borderColor: C.line },
+  wrap: { flexDirection: 'row', backgroundColor: 'rgba(10,10,12,0.6)', borderRadius: 16, padding: 3, borderWidth: 1, borderColor: C.line },
   opt: { paddingHorizontal: 12, paddingVertical: 5, borderRadius: 13 },
   on: { backgroundColor: C.accent },
   txt: { color: C.sub, fontWeight: '700', fontSize: 12, fontFamily: F.body },

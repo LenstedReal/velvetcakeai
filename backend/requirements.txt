@@ -1,11 +1,10 @@
-# Vercel bu dosyayı kökten okur (Python 3.12). Yalnızca backend’in gerçekten import ettiği paketler.
 fastapi==0.110.1
 starlette==0.37.2
-uvicorn==0.25.0
+uvicorn[standard]==0.30.6
 pydantic>=2.6.4,<3
 python-dotenv>=1.0.1
 email-validator>=2.2.0
-asyncpg==0.31.0
+pymongo[srv]>=4.13,<5
 httpx==0.28.1
 passlib[bcrypt]==1.7.4
 bcrypt==4.0.1

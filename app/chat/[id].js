@@ -99,8 +99,8 @@ export default function ChatScreen() {
     try {
       const res = await guarded(() => api('/images/chat', { method: 'POST', body: { character_id: c.id, prompt, nsfw: true } }));
       if (res && res.message) { setMsgs((m) => [...m, res.message]); scrollDown(); }
-    } catch {
-      setError(t('photo_error'));
+    } catch (e) {
+      setError(e && e.isBlocked ? t('blocked') : t('photo_error'));
     } finally {
       setPhotoPending(false);
     }
@@ -122,6 +122,13 @@ export default function ChatScreen() {
       setPlaying(null);
       setError(t('voice_error'));
     }
+  };
+
+  const [reported, setReported] = useState({});
+  const report = async (m) => {
+    if (reported[m.id]) return;
+    setReported((r) => ({ ...r, [m.id]: true }));
+    try { await api('/reports', { method: 'POST', body: { message_id: m.id, character_id: c && c.id, content: (m.content || m.media_url || '').slice(0, 2000) } }); } catch { /* ignore */ }
   };
 
   const back = () => (router.canGoBack() ? router.back() : router.replace('/chats'));
@@ -156,6 +163,11 @@ export default function ChatScreen() {
               </View>
               <View style={[styles.metaRow, mine && { justifyContent: 'flex-end' }]}>
                 <Text style={styles.time}>{clock(m.created_at)}</Text>
+                {!mine && (
+                  <Pressable testID="report" onPress={() => report(m)} hitSlop={8}>
+                    <Text style={styles.time}>{reported[m.id] ? t('reported') : t('report')}</Text>
+                  </Pressable>
+                )}
                 {!mine && !m.media_url && Platform.OS === 'web' && (
                   <Pressable onPress={() => listen(m)} hitSlop={8} style={styles.listen}>
                     <Ionicons name={playing === m.id ? 'stop-circle' : 'play-circle'} size={16} color={C.faint} />
@@ -242,7 +254,7 @@ export default function ChatScreen() {
 
 const styles = StyleSheet.create({
   fill: { flex: 1, backgroundColor: C.bg },
-  header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 8, paddingBottom: 10, borderBottomWidth: 1, borderBottomColor: C.line, backgroundColor: 'rgba(14,12,17,0.98)' },
+  header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 8, paddingBottom: 10, borderBottomWidth: 1, borderBottomColor: C.line, backgroundColor: 'rgba(10,10,12,0.98)' },
   who: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10 },
   avatar: { width: 42, height: 42 },
   name: { color: C.text, fontSize: 17, fontWeight: '700', fontFamily: F.body },
@@ -274,7 +286,7 @@ const styles = StyleSheet.create({
   error: { marginHorizontal: 14, marginBottom: 6, padding: 10, borderRadius: 12, backgroundColor: 'rgba(255,107,107,0.12)' },
   errorText: { color: '#FFB4B4', fontSize: 13, textAlign: 'center', fontFamily: F.body },
   left10: { color: C.faint, fontSize: 12, textAlign: 'center', marginBottom: 6, fontFamily: F.body },
-  inputBar: { flexDirection: 'row', alignItems: 'flex-end', gap: 8, paddingHorizontal: 10, paddingTop: 8, borderTopWidth: 1, borderTopColor: C.line, backgroundColor: 'rgba(14,12,17,0.98)' },
+  inputBar: { flexDirection: 'row', alignItems: 'flex-end', gap: 8, paddingHorizontal: 10, paddingTop: 8, borderTopWidth: 1, borderTopColor: C.line, backgroundColor: 'rgba(10,10,12,0.98)' },
   round: { width: 42, height: 42, borderRadius: 21, alignItems: 'center', justifyContent: 'center', backgroundColor: C.surface2 },
   sendBtn: { backgroundColor: C.accent },
   input: { flex: 1, minHeight: 42, maxHeight: 120, borderRadius: 21, backgroundColor: C.surface2, color: C.text, paddingHorizontal: 16, paddingTop: 11, paddingBottom: 11, fontSize: 15.5, fontFamily: F.body, ...(Platform.OS === 'web' ? { outlineStyle: 'none' } : null) },

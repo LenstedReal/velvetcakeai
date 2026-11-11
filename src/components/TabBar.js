@@ -33,7 +33,7 @@ export default function TabBar() {
 }
 
 const styles = StyleSheet.create({
-  bar: { flexDirection: 'row', backgroundColor: 'rgba(14,12,17,0.97)', borderTopWidth: 1, borderTopColor: C.line, paddingTop: 8 },
+  bar: { flexDirection: 'row', backgroundColor: 'rgba(10,10,12,0.97)', borderTopWidth: 1, borderTopColor: C.line, paddingTop: 8 },
   item: { flex: 1, alignItems: 'center', gap: 3 },
   label: { color: C.faint, fontSize: 11, fontWeight: '600', fontFamily: F.body },
 });

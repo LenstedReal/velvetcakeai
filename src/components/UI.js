@@ -66,9 +66,9 @@ const styles = StyleSheet.create({
   chipSmall: { height: 30, paddingHorizontal: 12 },
   chipOn: { backgroundColor: C.accent, borderColor: C.accent },
   chipText: { color: C.sub, fontSize: 14, fontWeight: '600', fontFamily: F.body },
-  tag: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 14, backgroundColor: 'rgba(229,70,110,0.14)', borderWidth: 1, borderColor: 'rgba(229,70,110,0.3)' },
-  tagText: { color: '#F7A9BE', fontSize: 13, fontWeight: '600', fontFamily: F.body },
+  tag: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 14, backgroundColor: 'rgba(236,72,153,0.14)', borderWidth: 1, borderColor: 'rgba(236,72,153,0.3)' },
+  tagText: { color: '#F9A8D4', fontSize: 13, fontWeight: '600', fontFamily: F.body },
   title: { color: C.text, fontSize: 28, fontFamily: F.display, fontWeight: '700' },
   label: { color: C.faint, fontSize: 12, fontWeight: '700', letterSpacing: 1.4, fontFamily: F.body },
-  iconBtn: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(11,9,13,0.55)' },
+  iconBtn: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(10,10,12,0.55)' },
 });

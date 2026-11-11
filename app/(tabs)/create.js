@@ -38,8 +38,8 @@ export default function Create() {
         body: { ...f, name: f.name.trim(), hair_style: HAIR_STYLE[f.gender], voice_style: VOICE[f.gender] },
       }));
       if (c) router.push(`/character/${c.id}`);
-    } catch {
-      setError(t('create_error'));
+    } catch (e) {
+      setError(e && e.isBlocked ? t('blocked') : t('create_error'));
     } finally {
       setBusy(false);
     }
