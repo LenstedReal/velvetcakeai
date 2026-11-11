@@ -156,6 +156,7 @@ class SendMessageIn(BaseModel):
 
 class CreateConversationIn(BaseModel):
     character_id: str
+    lang: Optional[str] = None
 
 
 # ─── Image / Voice Schemas ──────────────────────────────────────────
@@ -167,7 +168,7 @@ class GenerateImageIn(BaseModel):
 
 
 class GenerateVoiceIn(BaseModel):
-    text: str
+    text: str = Field(max_length=1500)
     voice_id: Optional[str] = None
     character_id: Optional[str] = None
 
@@ -175,7 +176,7 @@ class GenerateVoiceIn(BaseModel):
 # ─── Character Create ───────────────────────────────────────────────
 class CreateCharacterIn(BaseModel):
     name: str = Field(min_length=1, max_length=40)
-    age: int = Field(default=25, ge=18, le=99)   # adults only — enforced server-side
+    age: int = Field(default=25, ge=21, le=99)   # adults only (21+) — enforced server-side
     gender: str = "female"
     style: str = "realistic"
     ethnicity: str = ""

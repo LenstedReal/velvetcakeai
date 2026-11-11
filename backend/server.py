@@ -11,7 +11,7 @@ from pathlib import Path
 from datetime import datetime, timezone
 from typing import List, Optional
 
-from fastapi import FastAPI, APIRouter, HTTPException, Depends, Query, status
+from fastapi import FastAPI, APIRouter, HTTPException, Depends, Query, Request, status
 from dotenv import load_dotenv
 from starlette.middleware.cors import CORSMiddleware
 from sse_starlette.sse import EventSourceResponse
@@ -34,7 +34,9 @@ from llm_service import stream_chat, complete_chat
 from image_service import generate_image, build_image_url
 from voice_service import tts_to_base64, pick_voice
 from seed_data import seed_characters
-from image_overrides import upgrade_character_images
+import limits as quota
+import hmac
+import hashlib
 
 # ─── DB (Postgres JSONB) ─────────────────────────────────────────────
 from pg_database import Database
@@ -90,7 +92,7 @@ async def health():
         "discord_configured": all(os.environ.get(k) for k in ("DISCORD_CLIENT_ID", "DISCORD_CLIENT_SECRET", "DISCORD_REDIRECT_URI")),
     }
     try:
-        out["characters"] = await db.characters.count_documents({"owner_id": None})
+        out["characters"] = await db.characters.count_documents({"owner_id": None, "retired": None})
     except Exception as e:
         out["status"] = "degraded"
         out["database_ok"] = False
@@ -273,6 +275,41 @@ async def me(user_id: str = Depends(get_current_user_id)):
     return UserPublic(**(await _doc_to_user(doc)))
 
 
+class GuestIn(BaseModel):
+    device_id: str = Field(min_length=16, max_length=80, pattern=r"^[A-Za-z0-9_-]+$")
+
+
+def _guest_password(device_id: str) -> str:
+    key = (os.environ.get("JWT_SECRET") or os.environ.get("DATABASE_URL") or "velvet-guest").encode()
+    return hmac.new(key, device_id.encode(), hashlib.sha256).hexdigest()
+
+
+@api_router.post("/auth/guest", response_model=TokenOut)
+async def guest(payload: GuestIn):
+    """No sign-up needed: one anonymous account per device."""
+    email = f"{payload.device_id.lower()}@guest.velvetai.app"
+    doc = await db.users.find_one({"email": email})
+    if not doc:
+        user = UserModel(email=email, password_hash=hash_password(_guest_password(payload.device_id)),
+                         name="Guest", avatar="", provider="guest")
+        doc = user.model_dump()
+        doc["created_at"] = doc["created_at"].isoformat()
+        if not await db.users.insert_one(doc, ignore_duplicate=True):
+            doc = await db.users.find_one({"email": email})
+    elif not verify_password(_guest_password(payload.device_id), doc.get("password_hash", "")):
+        raise HTTPException(401, "Invalid device")
+    return TokenOut(access_token=create_access_token(doc["id"]), user=UserPublic(**(await _doc_to_user(dict(doc)))))
+
+
+@api_router.get("/limits")
+async def get_limits(request: Request, user_id: str = Depends(get_current_user_id)):
+    return await quota.status(db, user_id, request)
+
+
+def _failed_reply(text: str) -> bool:
+    return (not text) or text.startswith("Chat is not configured") or "[Error:" in text or "[Connection error" in text
+
+
 @api_router.patch("/auth/me", response_model=UserPublic)
 async def update_me(patch: dict, user_id: str = Depends(get_current_user_id)):
     update = {}
@@ -319,12 +356,14 @@ async def list_characters(
         query["owner_id"] = user_id
     elif owner == "official":
         query["owner_id"] = None
+        query["retired"] = None
     else:
         # Show official + own customs
         if user_id:
-            query["$or"] = [{"owner_id": None}, {"owner_id": user_id}]
+            query["$or"] = [{"owner_id": None, "retired": None}, {"owner_id": user_id}]
         else:
             query["owner_id"] = None
+            query["retired"] = None
     if gender:
         query["gender"] = gender
     if style:
@@ -363,8 +402,10 @@ async def _conversation_for(conv_id: str, user_id: str, character_id: str):
 @api_router.post("/characters")
 async def create_character(
     payload: CreateCharacterIn,
+    request: Request,
     user_id: str = Depends(get_current_user_id),
 ):
+    await quota.consume(db, "characters", user_id, request)
     voice_id = pick_voice(payload.voice_style, payload.gender)
     seed = (
         f"stunning {payload.age} year old {payload.ethnicity.lower()} {payload.gender}, "
@@ -410,13 +451,32 @@ async def list_conversations(user_id: str = Depends(get_current_user_id)):
     for d in docs:
         d = _clean(d)
         char = await db.characters.find_one({"id": d["character_id"]}, {"_id": 0})
-        d["character"] = _clean(char) if char else None
+        if not char or char.get("retired"):
+            continue
+        d["character"] = _clean(char)
+        last = await db.messages.find({"conversation_id": d["id"]}).sort("created_at", -1).to_list(1)
+        d["last_message"] = ({"role": last[0]["role"], "content": last[0]["content"][:140],
+                              "media_type": last[0].get("media_type"), "created_at": last[0]["created_at"]} if last else None)
         out.append(d)
     return out
 
 
+@api_router.delete("/auth/me")
+async def delete_me(user_id: str = Depends(get_current_user_id)):
+    """Erase the account and everything it created."""
+    convs = await db.conversations.find({"user_id": user_id}).to_list(1000)
+    for cv in convs:
+        await db.messages.delete_many({"conversation_id": cv["id"]})
+    await db.conversations.delete_many({"user_id": user_id})
+    await db.media.delete_many({"user_id": user_id})
+    await db.characters.delete_many({"owner_id": user_id})
+    await db.users.delete_one({"id": user_id})
+    return {"ok": True}
+
+
 @api_router.post("/conversations")
 async def create_conversation(payload: CreateConversationIn, user_id: str = Depends(get_current_user_id)):
+    tr = payload.lang == "tr"
     char = await _character_for(payload.character_id, user_id)
     existing = await db.conversations.find_one({"user_id": user_id, "character_id": payload.character_id})
     if existing:
@@ -430,7 +490,9 @@ async def create_conversation(payload: CreateConversationIn, user_id: str = Depe
     opener = MessageModel(
         conversation_id=conv.id,
         role="assistant",
-        content=f"Hey! I'm {char.get('name', 'your companion')}... I've been thinking about you 💕",
+        content=(char.get("greeting_tr") if tr else char.get("greeting")) or (
+            f"Selam! Ben {char.get('name', '')}... seni düşünüyordum 💕" if tr
+            else f"Hey! I'm {char.get('name', 'your companion')}... I've been thinking about you 💕"),
     )
     mdoc = opener.model_dump()
     mdoc["created_at"] = mdoc["created_at"].isoformat()
@@ -458,7 +520,7 @@ async def delete_conversation(conv_id: str, user_id: str = Depends(get_current_u
 
 # ═══ CHAT (SSE streaming) ═══════════════════════════════════════════
 @api_router.post("/chat/send")
-async def chat_send(payload: SendMessageIn, user_id: str = Depends(get_current_user_id)):
+async def chat_send(payload: SendMessageIn, request: Request, user_id: str = Depends(get_current_user_id)):
     """Returns multiple short messages (candy.ai-style multi-bubble reply)."""
     from llm_service import split_into_messages
     content = (payload.content or "").strip()
@@ -469,7 +531,8 @@ async def chat_send(payload: SendMessageIn, user_id: str = Depends(get_current_u
     conv_id = payload.conversation_id
     if conv_id:
         await _conversation_for(conv_id, user_id, payload.character_id)
-    else:
+    await quota.consume(db, "messages", user_id, request)
+    if not conv_id:
         existing = await db.conversations.find_one({"user_id": user_id, "character_id": payload.character_id})
         if existing:
             conv_id = existing["id"]
@@ -490,6 +553,8 @@ async def chat_send(payload: SendMessageIn, user_id: str = Depends(get_current_u
         {"role": h["role"], "content": h["content"]} for h in hist_docs if h.get("id") != user_msg.id
     ]))
     reply = await complete_chat(_clean(char), history, payload.content, lang=payload.lang)
+    if _failed_reply(reply):
+        await quota.refund(db, "messages", user_id, request)
     # Split into 1-4 chat-style messages
     bubbles = split_into_messages(reply, max_msgs=4)
     saved = []
@@ -547,22 +612,32 @@ async def chat_proactive(character_id: str, lang: Optional[str] = None, user_id:
 
 
 @api_router.post("/live-action/perform")
-async def live_action_perform(action: str, character_id: str, lang: Optional[str] = None, user_id: str = Depends(get_current_user_id)):
+async def live_action_perform(action: str, character_id: str, request: Request, lang: Optional[str] = None, user_id: str = Depends(get_current_user_id)):
     """Perform a Live Action — returns image + bot reaction message."""
     action = (action or "").strip()[:300]
     if not action:
         raise HTTPException(400, "action required")
     char = _clean(await _character_for(character_id, user_id))
+    await quota.consume(db, "images", user_id, request)
     # image + reaction in parallel so the request stays well inside the function time limit
     res, reaction = await asyncio.gather(
         generate_image(char, user_prompt=action, nsfw=True),
         complete_chat(char, [], f"[Live action just happened: {action}. React playfully in 1-2 short messages as if showing the user.]", lang=lang),
     )
+    if not res.get("url"):
+        await quota.refund(db, "images", user_id, request)
+        raise HTTPException(503, res.get("error", "Image generation failed"))
+    media = MediaModel(user_id=user_id, character_id=character_id, type="photo", url=res["url"], prompt=action)
+    md = media.model_dump()
+    md["created_at"] = md["created_at"].isoformat()
+    await db.media.insert_one(md)
+    await db.characters.update_one({"id": character_id}, {"$inc": {"photo_count": 1}})
     await _add_xp(user_id, 15)
     return {
         "image_url": res.get("url"),
-        "reaction": reaction[:300],
+        "reaction": "" if _failed_reply(reaction) else reaction[:400],
         "xp_gained": 15,
+        "media_id": media.id,
     }
 
 
@@ -572,6 +647,7 @@ async def chat_stream(
     content: str = Query(...),
     conversation_id: Optional[str] = Query(None),
     token: Optional[str] = Query(None),
+    request: Request = None,
 ):
     """SSE streaming endpoint. Token via query because EventSource can't set headers."""
     from auth_utils import decode_token
@@ -583,6 +659,7 @@ async def chat_stream(
     if not content:
         raise HTTPException(400, "Message is empty")
     char = _clean(await _character_for(character_id, user_id))
+    await quota.consume(db, "messages", user_id, request)
 
     # ensure conversation
     conv_id = conversation_id
@@ -633,12 +710,14 @@ async def chat_stream(
 
 # ═══ IMAGES ══════════════════════════════════════════════════════════
 @api_router.post("/images/generate")
-async def img_generate(payload: GenerateImageIn, user_id: str = Depends(get_current_user_id)):
+async def img_generate(payload: GenerateImageIn, request: Request, user_id: str = Depends(get_current_user_id)):
     char = None
     if payload.character_id:
         char = _clean(await _character_for(payload.character_id, user_id))
+    await quota.consume(db, "images", user_id, request)
     res = await generate_image(char, payload.prompt or "", payload.nsfw)
     if not res.get("url"):
+        await quota.refund(db, "images", user_id, request)
         raise HTTPException(503, res.get("error", "Image generation failed"))
     media = MediaModel(
         user_id=user_id, character_id=payload.character_id,
@@ -654,13 +733,15 @@ async def img_generate(payload: GenerateImageIn, user_id: str = Depends(get_curr
 
 
 @api_router.post("/images/chat")
-async def img_in_chat(payload: GenerateImageIn, user_id: str = Depends(get_current_user_id)):
+async def img_in_chat(payload: GenerateImageIn, request: Request, user_id: str = Depends(get_current_user_id)):
     """Generate image and attach to conversation as assistant message."""
     if not payload.character_id:
         raise HTTPException(400, "character_id required")
     char = _clean(await _character_for(payload.character_id, user_id))
+    await quota.consume(db, "images", user_id, request)
     res = await generate_image(char, payload.prompt or "selfie just for you", payload.nsfw)
     if not res.get("url"):
+        await quota.refund(db, "images", user_id, request)
         raise HTTPException(503, res.get("error", "Image generation failed"))
     # find or create conversation
     conv = await db.conversations.find_one({"user_id": user_id, "character_id": payload.character_id})
@@ -700,7 +781,7 @@ async def img_in_chat(payload: GenerateImageIn, user_id: str = Depends(get_curre
 
 # ═══ VOICE ═══════════════════════════════════════════════════════════
 @api_router.post("/voice/tts")
-async def voice_tts(payload: GenerateVoiceIn, user_id: str = Depends(get_current_user_id)):
+async def voice_tts(payload: GenerateVoiceIn, request: Request, user_id: str = Depends(get_current_user_id)):
     if not (payload.text or "").strip():
         raise HTTPException(400, "text required")
     voice_id = payload.voice_id
@@ -708,8 +789,10 @@ async def voice_tts(payload: GenerateVoiceIn, user_id: str = Depends(get_current
         char = await db.characters.find_one({"id": payload.character_id}, {"_id": 0})
         if char:
             voice_id = char.get("voice_id") or pick_voice(char.get("voice_style", ""), char.get("gender", "female"))
+    await quota.consume(db, "voice", user_id, request)
     res = await tts_to_base64(payload.text, voice_id)
     if "error" in res:
+        await quota.refund(db, "voice", user_id, request)
         raise HTTPException(503, res["error"])
     if payload.character_id:
         await db.characters.update_one({"id": payload.character_id}, {"$inc": {"voice_count": 1}})
@@ -754,13 +837,33 @@ SCENARIOS = [
     {"id": 4, "title": "Rainy Day In", "description": "Cozy afternoon together at home", "icon": "Cloud", "category": "Casual", "prompt": "It's raining outside. We're snuggled on the couch with hot chocolate..."},
     {"id": 5, "title": "New Neighbor", "description": "They just moved in next door...", "icon": "Home", "category": "Romance", "prompt": "You just moved in next door. I knocked to welcome you with cookies..."},
     {"id": 6, "title": "Gym Session", "description": "Personal training gets personal", "icon": "Dumbbell", "category": "Fitness", "prompt": "We're in the gym for your personal training session. Things are getting intense..."},
-    {"id": 7, "title": "Study Session", "description": "Tutoring leads to something more", "icon": "Book", "category": "Academic", "prompt": "We're in the library studying. The tension between us is impossible to ignore..."},
+    {"id": 7, "title": "Study Session", "description": "Tutoring leads to something more", "icon": "Book", "category": "Academic", "prompt": "We're in the library studying together. The tension between us is impossible to ignore..."},
     {"id": 8, "title": "Club Night", "description": "Dancing, drinks, and chemistry", "icon": "Music", "category": "Party", "prompt": "We're at a club. The music is loud, the lights are low, and we just locked eyes..."},
     {"id": 9, "title": "Hotel Room", "description": "A weekend getaway", "icon": "Bed", "category": "Romance", "prompt": "We just checked into our hotel room for the weekend. The bed looks inviting..."},
     {"id": 10, "title": "Late Night Call", "description": "She called you at 2 AM", "icon": "Phone", "category": "Intimate", "prompt": "It's 2 AM and I just called you. I couldn't sleep and needed to hear your voice..."},
     {"id": 11, "title": "Stuck in an Elevator", "description": "Just the two of you", "icon": "Building", "category": "Adventure", "prompt": "We're trapped in an elevator together. It could be a while..."},
     {"id": 12, "title": "Cooking Together", "description": "Recipes and chemistry", "icon": "ChefHat", "category": "Casual", "prompt": "We're cooking dinner together in your kitchen. I just brushed past you..."},
 ]
+
+
+SCENARIOS_TR = {
+    1: {"title_tr": 'İlk Buluşma', "description_tr": 'Birbirinizi tanıdığınız romantik bir akşam', "prompt_tr": 'Sıcacık bir restoranda ilk buluşmamızdayız. Mum ışığı aramızda titreşiyor...'},
+    2: {"title_tr": 'Mesai Sonrası Ofis', "description_tr": 'Gece geç saatte ofiste, sadece ikiniz', "prompt_tr": 'Ofiste saat geç oldu. Herkes evine gitti, sadece ikimiz kaldık...'},
+    3: {"title_tr": 'Sahil Tatili', "description_tr": 'Güneş, kum ve baş başa anlar', "prompt_tr": 'Özel bir sahil tatilindeyiz. Güneş batıyor ve baş başayız...'},
+    4: {"title_tr": 'Yağmurlu Bir Gün', "description_tr": 'Evde birlikte sıcacık bir öğleden sonra', "prompt_tr": 'Dışarıda yağmur yağıyor. Koltukta sıcak çikolatayla sarılmış oturuyoruz...'},
+    5: {"title_tr": 'Yeni Komşu', "description_tr": 'Yan daireye yeni taşındı...', "prompt_tr": 'Yan daireye yeni taşındın. Sana hoş geldin demek için kapını çaldım...'},
+    6: {"title_tr": 'Spor Salonu', "description_tr": 'Özel ders biraz fazla özelleşiyor', "prompt_tr": 'Özel antrenmanın için spor salonundayız. Ortam giderek ısınıyor...'},
+    7: {"title_tr": 'Ders Çalışma', "description_tr": 'Ders çalışmak başka bir şeye dönüşüyor', "prompt_tr": 'Kütüphanede birlikte çalışıyoruz. Aramızdaki gerilimi görmezden gelmek imkânsız...'},
+    8: {"title_tr": 'Kulüp Gecesi', "description_tr": 'Dans, içki ve kimya', "prompt_tr": 'Bir kulüpteyiz. Müzik yüksek, ışıklar loş ve az önce göz göze geldik...'},
+    9: {"title_tr": 'Otel Odası', "description_tr": 'Bir hafta sonu kaçamağı', "prompt_tr": 'Hafta sonu için otel odamıza yeni yerleştik. Yatak çok davetkâr görünüyor...'},
+    10: {"title_tr": 'Gece Yarısı Araması', "description_tr": "Gece 2'de seni aradı", "prompt_tr": 'Saat gece 2 ve seni az önce aradım. Uyuyamadım, sesini duymam gerekiyordu...'},
+    11: {"title_tr": 'Asansörde Mahsur', "description_tr": 'Sadece ikiniz', "prompt_tr": 'Asansörde birlikte mahsur kaldık. Bu biraz sürebilir...'},
+    12: {"title_tr": 'Birlikte Yemek', "description_tr": 'Tarifler ve kimya', "prompt_tr": 'Senin mutfağında birlikte akşam yemeği yapıyoruz. Az önce sana sürtünerek geçtim...'},
+}
+CATEGORY_TR = {'Romance': 'Romantik', 'Professional': 'İş', 'Adventure': 'Macera', 'Casual': 'Günlük', 'Fitness': 'Spor', 'Academic': 'Okul', 'Party': 'Parti', 'Intimate': 'Samimi'}
+for _s in SCENARIOS:
+    _s.update(SCENARIOS_TR.get(_s["id"], {}))
+    _s["category_tr"] = CATEGORY_TR.get(_s["category"], _s["category"])
 
 
 @api_router.get("/scenarios")
@@ -772,7 +875,7 @@ async def list_scenarios():
 @api_router.get("/stories")
 async def list_stories():
     """Synthetic story feed — top characters with their cover images."""
-    docs = await db.characters.find({"has_story": True, "owner_id": None}, {"_id": 0}).limit(12).to_list(12)
+    docs = await db.characters.find({"has_story": True, "owner_id": None, "retired": None}, {"_id": 0}).limit(12).to_list(12)
     out = []
     for d in docs:
         d = _clean(d)
@@ -780,7 +883,8 @@ async def list_stories():
             "id": d["id"],
             "name": d["name"],
             "avatar": d.get("image"),
-            "cover": d.get("cover_image") or d.get("image"),
+            "cover": (d.get("gallery") or [None, None])[1] or d.get("cover_image") or d.get("image"),
+            "fallback": d.get("fallback_image"),
             "posted_at": "Just now",
         })
     return out
@@ -790,7 +894,7 @@ async def list_stories():
 @api_router.get("/live")
 async def list_live():
     import random
-    docs = await db.characters.find({"has_live": True, "status": "online", "owner_id": None}, {"_id": 0}).limit(12).to_list(12)
+    docs = await db.characters.find({"has_live": True, "status": "online", "owner_id": None, "retired": None}, {"_id": 0}).limit(12).to_list(12)
     out = []
     for d in docs:
         d = _clean(d)
@@ -804,11 +908,11 @@ async def list_live():
 @api_router.get("/roulette/spin")
 async def roulette_spin(user_id: str = Depends(get_current_user_id)):
     import random
-    count = await db.characters.count_documents({"owner_id": None})
+    count = await db.characters.count_documents({"owner_id": None, "retired": None})
     if count == 0:
         raise HTTPException(404, "No characters available")
     skip = random.randint(0, count - 1)
-    doc = await db.characters.find({"owner_id": None}, {"_id": 0}).skip(skip).to_list(1)
+    doc = await db.characters.find({"owner_id": None, "retired": None}, {"_id": 0}).skip(skip).to_list(1)
     return _clean(doc[0]) if doc else None
 
 
@@ -831,9 +935,8 @@ async def _ensure_started():
         if _started:
             return
         await db.connect()
-        inserted = await seed_characters(db)
-        upgraded = await upgrade_character_images(db)
-        log.info(f"VelvetAI ready — db={db.mode}, seeded {inserted} characters, upgraded {upgraded} images")
+        changed = await seed_characters(db)
+        log.info(f"VelvetAI ready — db={db.mode}, cast changes: {changed}")
         _started = True
 
 

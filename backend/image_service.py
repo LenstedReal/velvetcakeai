@@ -18,13 +18,19 @@ def build_image_prompt(character: dict, user_prompt: str = "", nsfw: bool = True
         if character.get("style") == "anime":
             parts.append("anime art style, detailed anime illustration, masterpiece")
         else:
-            parts.append("photorealistic, ultra detailed, 8k, professional photography, cinematic lighting, depth of field")
+            parts.append("candid photo, shot on a full-frame camera, natural skin texture, realistic lighting, shallow depth of field, editorial photography")
     if user_prompt:
         parts.append(user_prompt)
     if nsfw:
         parts.append("alluring, seductive, intimate")
-    parts.append("perfect face, detailed skin, sharp focus, beautiful, glamour")
+    parts.append("adult, beautiful, sharp focus")
     return ", ".join([p for p in parts if p])
+
+
+def portrait_url(prompt: str, seed: int, width: int = 768, height: int = 1152) -> str:
+    """Fixed-seed portrait so every visitor sees the same picture."""
+    encoded = urllib.parse.quote(prompt[:900], safe="")
+    return f"{POLLINATIONS_BASE}/{encoded}?model=flux&width={width}&height={height}&nologo=true&seed={seed}"
 
 
 def build_image_url(character: dict | None, user_prompt: str = "", nsfw: bool = True) -> str:

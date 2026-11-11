@@ -11,7 +11,7 @@ from urllib.parse import parse_qsl, urlencode, urlparse, urlunparse
 
 import asyncpg
 
-TABLES = ["users", "characters", "conversations", "messages", "media", "status_checks"]
+TABLES = ["users", "characters", "conversations", "messages", "media", "status_checks", "usage"]
 
 
 def _dumps(value) -> str:

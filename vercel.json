@@ -1,5 +1,8 @@
 {
-  "framework": "nextjs",
+  "framework": null,
+  "installCommand": "npm install",
+  "buildCommand": "npx expo export -p web",
+  "outputDirectory": "dist",
   "functions": {
     "api/index.py": {
       "includeFiles": "backend/**",
@@ -8,6 +11,7 @@
     }
   },
   "rewrites": [
-    { "source": "/api/:path*", "destination": "/api/index" }
+    { "source": "/api/(.*)", "destination": "/api/index" },
+    { "source": "/(.*)", "destination": "/index.html" }
   ]
 }
