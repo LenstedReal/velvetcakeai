@@ -20,9 +20,10 @@ export default function Signature({ size = 22, color = C.pink4, made, center = t
         </>
       )}
       <Text
+        numberOfLines={1}
         style={script
-          ? { fontFamily: SCRIPT, fontSize: size, lineHeight: Math.round(size * 1.45), color, paddingHorizontal: 3 }
-          : { fontStyle: 'italic', fontWeight: '600', fontSize: Math.round(size * 0.68), color, letterSpacing: 0.3 }}
+          ? { fontFamily: SCRIPT, fontSize: size, lineHeight: Math.round(size * 1.45), color, paddingHorizontal: 4, flexShrink: 0 }
+          : { fontStyle: 'italic', fontWeight: '600', fontSize: Math.round(size * 0.68), color, letterSpacing: 0.3, flexShrink: 0 }}
       >
         by LenstedReal
       </Text>

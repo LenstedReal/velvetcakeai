@@ -14,6 +14,9 @@ WARMUP_SECONDS = float(os.environ.get("IMAGE_WARMUP_SECONDS") or 35)
 def build_image_prompt(character: dict, user_prompt: str = "", nsfw: bool = True) -> str:
     parts = []
     if character:
+        age = max(21, int(character.get("age") or 25))
+        who = "man" if character.get("gender") == "male" else "woman"
+        parts.append(f"{age}-year-old adult {who}, mature adult features")
         parts.append(character.get("image_prompt_seed", "").strip())
         if character.get("style") == "anime":
             parts.append("anime art style, detailed anime illustration, masterpiece")

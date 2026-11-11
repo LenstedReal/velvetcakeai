@@ -108,7 +108,7 @@ export default function ChatScreen() {
     setPhotoPending(true);
     scrollDown();
     try {
-      const res = await guarded(() => api('/images/chat', { method: 'POST', body: { character_id: c.id, prompt, nsfw: true } }));
+      const res = await guarded(() => api('/images/chat', { method: 'POST', body: { character_id: c.id, prompt, nsfw: true, lang: getLang() } }));
       if (res && res.message) { setMsgs((m) => [...(m || []), res.message]); scrollDown(); }
     } catch (e) {
       setError(e && e.isBlocked ? t('blocked') : t('photo_error'));

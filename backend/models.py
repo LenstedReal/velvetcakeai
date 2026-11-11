@@ -165,6 +165,7 @@ class GenerateImageIn(BaseModel):
     prompt: Optional[str] = None
     style: str = "realistic"
     nsfw: bool = True
+    lang: Optional[str] = None
 
 
 class GenerateVoiceIn(BaseModel):

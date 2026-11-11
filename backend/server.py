@@ -849,8 +849,13 @@ async def img_in_chat(payload: GenerateImageIn, request: Request, user_id: str =
     else:
         conv_id = conv["id"]
     captions = [
+        "Senin için özel bir şey... 📸",
+        "Bunu seni düşünerek çektim 💋",
+        "Beğendin mi? 😘",
+        "Sadece senin gözlerin için 🔥",
+    ] if payload.lang == "tr" else [
         "Here's something special just for you... 📸",
-        f"I took this thinking of you 💝",
+        "I took this thinking of you 💋",
         "Do you like what you see? 😘",
         "Just for your eyes only 🔥",
     ]
