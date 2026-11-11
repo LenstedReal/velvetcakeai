@@ -1,0 +1,25 @@
+# dependencies
+node_modules/
+.venv/
+venv/
+__pycache__/
+*.pyc
+
+# build output
+.next/
+out/
+.vercel/
+*.tsbuildinfo
+
+# local env / secrets
+.env
+.env.*
+!.env.example
+
+# tooling leftovers
+.project_id
+.github_repo
+.node_modules.lock
+.pytest_cache/
+screenshots/*.png
+test_reports/
