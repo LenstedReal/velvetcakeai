@@ -62,7 +62,7 @@ jobs:
         run: |
           sed -i -e '/^org.gradle.jvmargs=/d' -e '/^android.enableMinifyInReleaseBuilds=/d' -e '/^android.enableShrinkResourcesInReleaseBuilds=/d' gradle.properties
           {
-            echo 'org.gradle.jvmargs=-Xmx3g -XX:MaxMetaspaceSize=1g'
+            echo ''; echo 'org.gradle.jvmargs=-Xmx3g -XX:MaxMetaspaceSize=1g'
             echo 'android.enableMinifyInReleaseBuilds=false'
             echo 'android.enableShrinkResourcesInReleaseBuilds=false'
           } >> gradle.properties
