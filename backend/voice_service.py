@@ -4,6 +4,7 @@ No API key required, no quota.
 """
 import base64
 import io
+import re
 
 
 # Curated free Edge voices mapped to character voice styles
@@ -28,18 +29,39 @@ def pick_voice(voice_style: str = "", gender: str = "female") -> str:
     return DEFAULT_VOICE
 
 
+MALE_VOICES = {"en-US-GuyNeural", "en-US-AndrewMultilingualNeural", "en-US-BrianMultilingualNeural",
+               "en-US-ChristopherNeural", "en-US-EricNeural", "tr-TR-AhmetNeural"}
+_TURKISH = re.compile(r"[ğüşıöçĞÜŞİÖÇ]")
+_EMOJI = re.compile("[\U0001F000-\U0001FAFF\u2600-\u27BF\uFE0F\u200D]")
+
+
+def speakable(text: str) -> str:
+    """What the voice should say: no *stage directions*, no emojis."""
+    spoken = re.sub(r"\*[^*]{0,300}\*", " ", text)
+    if not spoken.strip(" .,!?…"):
+        spoken = text.replace("*", " ")
+    spoken = _EMOJI.sub("", spoken)
+    return re.sub(r"\s+", " ", spoken).strip()
+
+
 async def tts_to_base64(text: str, voice_id: str | None = None) -> dict:
     voice = voice_id or DEFAULT_VOICE
     # Edge-TTS voice names sometimes pass through old ElevenLabs IDs — coerce
     if voice and not voice.endswith("Neural"):
         voice = DEFAULT_VOICE
+    male = voice in MALE_VOICES
+    text = speakable(text) or text
+    if _TURKISH.search(text):
+        # Turkish messages get a native Turkish voice instead of an accent
+        voice = "tr-TR-AhmetNeural" if male else "tr-TR-EmelNeural"
     try:
         import edge_tts  # imported lazily: a TTS dependency problem must not take the whole API down
         communicate = edge_tts.Communicate(
             text=text[:1500],
             voice=voice,
-            rate="+0%",
-            pitch="+0Hz",
+            # a little slower and lower: softer, more intimate delivery
+            rate="-8%",
+            pitch="-4Hz" if not male else "-2Hz",
         )
         buf = io.BytesIO()
         async for chunk in communicate.stream():
