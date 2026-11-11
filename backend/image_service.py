@@ -17,6 +17,10 @@ def build_image_prompt(character: dict, user_prompt: str = "", nsfw: bool = True
         age = max(21, int(character.get("age") or 25))
         who = "man" if character.get("gender") == "male" else "woman"
         parts.append(f"{age}-year-old adult {who}, mature adult features")
+        if user_prompt:
+            # the requested action goes first so the image model follows it
+            parts.append(user_prompt)
+            user_prompt = ""
         parts.append(character.get("image_prompt_seed", "").strip())
         if character.get("style") == "anime":
             parts.append("anime art style, detailed anime illustration, masterpiece")
@@ -44,7 +48,7 @@ def build_image_url(character: dict | None, user_prompt: str = "", nsfw: bool = 
     seed = int(hashlib.sha256(prompt.encode("utf-8")).hexdigest()[:8], 16) % 100000
     return (
         f"{POLLINATIONS_BASE}/{encoded}"
-        f"?model=flux&width=768&height=1024&nologo=true&enhance=true&seed={seed}"
+        f"?model=flux&width=768&height=1024&nologo=true&seed={seed}"
     )
 
 
