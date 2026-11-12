@@ -40,6 +40,17 @@
       ],
       "expo-status-bar",
       "expo-font"
-    ]
+    ],
+    "web": {
+      "bundler": "metro",
+      "output": "single",
+      "favicon": "./assets/mark.png",
+      "name": "Velvet Cake AI",
+      "themeColor": "#0A0A0C",
+      "backgroundColor": "#0A0A0C"
+    },
+    "experiments": {
+      "baseUrl": "/app"
+    }
   }
 }

@@ -1,8 +1,12 @@
 {
   "framework": null,
-  "installCommand": "echo 'static site: nothing to install'",
-  "buildCommand": "echo 'static site: nothing to build'",
-  "outputDirectory": "site",
+  "installCommand": "npm install",
+  "buildCommand": "npx expo export -p web --output-dir www/app && node scripts/web-finish.mjs",
+  "outputDirectory": "www",
   "cleanUrls": true,
-  "trailingSlash": false
+  "trailingSlash": false,
+  "rewrites": [
+    { "source": "/app", "destination": "/app/index.html" },
+    { "source": "/app/:path*", "destination": "/app/index.html" }
+  ]
 }

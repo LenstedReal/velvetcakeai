@@ -7,7 +7,9 @@
     "start": "expo start",
     "android": "expo start --android",
     "check": "expo export --platform android --no-bytecode --output-dir .check && rm -rf .check",
-    "api": "python3 -m uvicorn server:app --app-dir backend --port 8000"
+    "api": "python3 -m uvicorn server:app --app-dir backend --port 8000",
+    "web": "expo start --web",
+    "build:web": "expo export -p web --output-dir www/app && node scripts/web-finish.mjs"
   },
   "dependencies": {
     "@expo-google-fonts/great-vibes": "^0.4.1",

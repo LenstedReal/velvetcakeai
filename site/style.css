@@ -22,6 +22,8 @@ h1{font-size:clamp(2rem,7.5vw,3.4rem);line-height:1.1;margin:18px 0 12px;font-we
 h1 em{font-style:normal;background:linear-gradient(90deg,var(--pink4),#c084fc);-webkit-background-clip:text;background-clip:text;color:transparent}
 .lead{max-width:38rem;margin:0 auto;color:var(--t70);font-size:1.05rem}
 .cta{display:inline-block;margin-top:24px;padding:16px 30px;border-radius:14px;font-weight:800;font-size:1.05rem;color:#fff;text-decoration:none;background:linear-gradient(90deg,var(--pink),var(--purple));box-shadow:0 12px 34px rgba(236,72,153,.28)}
+.cta2{display:inline-block;margin:12px 0 0 10px;padding:15px 26px;border-radius:14px;font-weight:700;font-size:1rem;color:var(--fg);text-decoration:none;border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.05)}
+@media (max-width:30rem){.cta2{margin-left:0}}
 .cta[aria-disabled=true]{background:rgba(255,255,255,.08);box-shadow:none;color:var(--t70);pointer-events:none}
 .meta{color:var(--t50);font-size:.85rem;margin:10px 0 0}
 .adult{max-width:34rem;margin:18px auto 0;color:var(--t70);font-size:.9rem}

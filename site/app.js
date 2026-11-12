@@ -18,8 +18,7 @@
   var btn = document.getElementById('apk'), meta = document.getElementById('apk-meta');
   if (!btn || !window.fetch) return;
   var SOURCES = [
-    'https://api.github.com/repos/LenstedReal/velvetcakeai-apk/releases/latest',
-    'https://api.github.com/repos/LenstedReal/velvetcakeai/releases/tags/apk-latest'
+    'https://api.github.com/repos/LenstedReal/velvetcakeai-apk/releases/latest'
   ];
   function apkOf(rel) {
     var a = (rel && rel.assets) || [];
@@ -33,6 +32,7 @@
     if (meta) meta.innerHTML = '<span lang="en">' + line('en-GB', 'updated') + '</span><span lang="tr">' + line('tr-TR', 'güncelleme') + '</span>';
   }
   function soon() {
+    return; // the fixed link above always points at the newest APK
     btn.removeAttribute('href'); btn.setAttribute('aria-disabled', 'true');
     btn.innerHTML = '<span lang="en">The APK is being prepared</span><span lang="tr">APK hazırlanıyor</span>';
     if (meta) meta.innerHTML = '<span lang="en">Please check back in a little while.</span><span lang="tr">Lütfen biraz sonra tekrar bak.</span>';
